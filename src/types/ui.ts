@@ -302,7 +302,3 @@ export type TAdminDashboard = {
   complaints: TAdminComplaint[];
   warnings: TAdminVendorWarning[];
 };
-
-export type TPublicReviewHistory = {
-  reviews: TPublicReview[];
-};

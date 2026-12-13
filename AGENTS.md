@@ -6,18 +6,19 @@ Pagar is a Next.js 16 frontend (React 19, TypeScript, Tailwind CSS v4) for a foo
 
 ## Build / Dev / Lint Commands
 
-| Command       | Description                             |
-| ------------- | --------------------------------------- |
-| `pnpm dev`    | Start Next.js dev server                |
-| `pnpm build`  | Production build (type-checks included) |
-| `pnpm format` | Auto-format with Biome (`--write`)      |
-| `pnpm lint`   | Lint with Biome (no auto-fix)           |
+| Command            | Description                                  |
+| ------------------ | -------------------------------------------- |
+| `pnpm dev`         | Start Next.js dev server                     |
+| `pnpm build`       | Production build (type-checks included)      |
+| `pnpm format`      | Auto-format with Biome (`--write`)           |
+| `pnpm lint`        | Lint with Biome (no auto-fix)                |
+| `pnpm lint:strict` | Lint with Biome, warnings fail (used in CI)  |
 
 There is **no test runner configured** (no Vitest/Jest). If you add tests, use Vitest.
 
 ### Pre-commit Hook (Husky)
 
-The `.husky/pre-commit` hook runs `pnpm format && pnpm lint` on every commit. Always run `pnpm format` before committing to avoid hook failures.
+The `.husky/pre-commit` hook runs `pnpm format && pnpm lint:strict` on every commit. Always run `pnpm format` before committing to avoid hook failures.
 
 ## Tech Stack
 
@@ -26,10 +27,10 @@ The `.husky/pre-commit` hook runs `pnpm format && pnpm lint` on every commit. Al
 - **Styling:** Tailwind CSS v4 (PostCSS plugin, `@import "tailwindcss"` in globals.css)
 - **UI Library:** shadcn/ui (radix-nova style) — components live in `src/components/ui/`
 - **Icons:** HugeIcons (`@hugeicons/core-free-icons` + `@hugeicons/react`)
-- **Forms:** react-hook-form + @hookform/resolvers + Zod v4
+- **Forms:** react-hook-form + @hookform/resolvers + Zod (imported from `zod/v3`)
 - **Data Fetching:** TanStack Query v5
 - **State Management:** Zustand v5
-- **Validation:** Zod v4 (runtime DTO validation)
+- **Validation:** Zod for forms, the session cookie and env vars only. API responses are **not** Zod-parsed (see Architecture Rule 1)
 - **Linter/Formatter:** Biome 2.4 (replaces Prettier + ESLint for formatting/linting)
 - **Font:** Poppins (via CSS `--font-sans`)
 
@@ -43,72 +44,52 @@ src/
   containers/     # Smart components (data fetching, orchestration, minimal styling)
   hooks/          # Custom hooks (TanStack Query wrappers, Zustand stores)
   lib/            # Utilities (cn(), query-keys, shared helpers)
+    api/          # API client, error classes, client-side error handling
     formatters/   # Date, currency, string formatting helpers
     ui-mappers/   # Status/enum to UI representation mappers
-  rpc/            # Unified API/RPC layer (network calls + internal mocks)
-  types/          # DTOs (Zod schemas), domain models, mappers
+  rpc/            # Server actions that call the backend (import them from "@/rpc")
+  types/
+    api.ts        # Backend response shapes (plain TS types, snake_case)
+    mappers.ts    # Backend shape -> domain model (defensive reads)
+    ui.ts         # Domain models used by hooks, containers and components
 ```
 
 ## Architecture Rules (CRITICAL)
 
-See `FRONTEND_ARCH_PATTERNS.md` for the full rationale. The key rules:
+### 1. RPC Boundary: Typed Responses + Defensive Mappers
 
-### 1. Anti-Corruption Layer (Zod DTOs)
-
-Every API response MUST be validated through a Zod schema before use. **The RPC layer establishes the anti-corruption boundary**: RPC functions validate and map before returning domain models to consumers.
-
-#### Implementation Pattern
+API responses are typed, not validated. The boundary is the RPC function: it calls the backend, maps the response to a domain model, and returns only the domain model. Mapping problems are caught and reported by `createServerRpc`, so a bad payload never crashes a page and never leaks internals to users.
 
 ```typescript
-// src/rpc/reports.ts
-import { delayedValue } from "@/lib/utils";
-import { ReportDTOSchema, mapReportDtoToDomain } from "@/types";
-import type { TSppgReport } from "@/types";
+// src/rpc/sppg-dashboard.ts
+"use server";
 
-/**
- * Fetches SPPG reports with full details.
- * Returns canonical domain model - consumers never see DTO.
- */
-export async function fetchSppgReports(): Promise<TSppgReport[]> {
-  // TODO: Replace with real fetch when backend ready
-  // const response = await fetch('/api/sppg/reports');
-  // const json = await response.json();
-  
-  // Mock data using delayedValue for realistic async behavior
-  const mockData = await delayedValue([
-    {
-      id: "1",
-      title: "Nasi Goreng",
-      image_url: "/images/nasi-goreng.jpg",
-      created_at: "2024-03-15T10:30:00Z",
-      // ... other DTO fields (snake_case, raw backend format)
-    }
-  ], 800);
-  
-  // Anti-corruption layer: validate + map
-  const dto = ReportDTOSchema.parse(mockData);
-  return dto.map(mapReportDtoToDomain);
-}
+import {
+  type ApiDataResponse,
+  type ApiSppgDashboard,
+  mapSppgDashboardDtoToDomain,
+  type TSppgDashboard,
+} from "@/types";
+import { createServerRpc } from "./server-rpc";
+
+export const fetchSppgDashboard = createServerRpc(
+  "fetchSppgDashboard",
+  async ({ api }): Promise<TSppgDashboard> => {
+    const response =
+      await api.get<ApiDataResponse<ApiSppgDashboard>>("/sppg/dashboard");
+
+    return mapSppgDashboardDtoToDomain(response.data);
+  },
+);
 ```
 
 **Key Rules:**
-1. **RPC functions MUST return domain models** - never expose DTOs to consumers
-2. **Zod validation is mandatory** - use `.parse()` to fail fast on schema mismatches
-3. **Mapping happens inside RPC** - consumers only work with clean domain models
-4. **Use `delayedValue()` for mocks** - simulates network latency during development
-5. **`src/types/dto/index.ts` is backend-owned contract space** - NEVER modify it unless the user explicitly asks; for frontend-only mock shapes, keep the mock schema local to the RPC module or model the mock through stable frontend domain types in `src/types/ui.ts`
-
-When backend is ready, swap the mock with real fetch - consumers remain unchanged:
-
-```typescript
-// After backend is ready - just replace the mock section
-const response = await fetch('/api/sppg/reports');
-const json = await response.json();
-
-// Validation + mapping stays the same
-const dto = ReportDTOSchema.parse(json);
-return dto.map(mapReportDtoToDomain);
-```
+1. **Backend shapes live in `src/types/api.ts`** as plain TS types (`ApiXxx`). They describe what the backend sends; they are not a runtime guarantee.
+2. **Mappers read defensively** — write them in `src/types/mappers.ts` and use its local helpers (`toNumber`, `toDate`, `toList`, `firstAttachmentUrl`) plus `??` fallbacks, so missing or oddly typed fields degrade to sensible defaults instead of throwing.
+3. **RPC functions return domain models** (`src/types/ui.ts`), never `ApiXxx` types.
+4. **Every RPC is built with `createServerRpc(operationName, handler)`** in a `"use server"` module. The handler gets `{ api }` (paths are relative to `/pagar/v1`; pass `{ auth: false }` for public endpoints).
+5. **Import RPCs from `@/rpc`**, never from their own modules — `src/rpc/index.ts` unwraps the result envelope (see Error Handling). Add new RPCs there.
+6. **Mocks:** if an endpoint does not exist yet, return mock data from the handler with `delayedValue()` (`@/lib/utils`) and the same mapper, then swap in `api.get` later. Consumers stay unchanged.
 
 ### 2. Smart / Dumb Component Split
 
@@ -117,15 +98,15 @@ return dto.map(mapReportDtoToDomain);
 
 ### 3. Unified RPC Layer
 
-All network calls live in `src/rpc/`. When the backend is unavailable, mock responses inline with `Promise.resolve()` / `setTimeout()`. Swap to real fetch calls in-place when ready. Consumers (hooks/containers) remain unchanged.
+All backend calls live in `src/rpc/` and run on the server (the auth token is in an httpOnly cookie). Route handlers that stream files (e.g. the periodic-report export) use `getServerApiClient().download()` directly.
 
 ### 4. Data Flow
 
 ```
-Backend API -> RPC Layer (Zod validation + Mapping) -> Domain Model -> TanStack Query hook -> Container -> Component
+Backend API -> RPC (createServerRpc: fetch + map + error boundary) -> Domain Model -> TanStack Query hook -> Container -> Component
 ```
 
-The anti-corruption boundary is established at the RPC layer's return value. Everything after RPC works with clean domain models.
+Everything after the RPC works with clean domain models.
 
 ## Code Style Guidelines
 
@@ -152,9 +133,10 @@ The anti-corruption boundary is established at the RPC layer's return value. Eve
 - **Components:** PascalCase named exports (`export function CivilReportCard`)
 - **Hooks:** camelCase with `use` prefix (`useDialogStore`)
 - **Types/Interfaces:** PascalCase (`CivilReportCardProps`, `NutritionalFact`)
-- **Zod schemas:** PascalCase with `Schema` suffix (`ReportDTOSchema`)
-- **DTO types:** PascalCase with `DTO` suffix (`ReportDTO`)
-- **Mappers:** camelCase `mapXDtoToUi` pattern (`mapReportDtoToReport`)
+- **Backend response types:** PascalCase with `Api` prefix (`ApiDailyReport`, `ApiListResponse<T>`)
+- **Domain models:** PascalCase with `T` prefix (`TSppgReport`)
+- **Form schemas (Zod):** camelCase with `Schema` suffix (`loginSchema`)
+- **Mappers:** camelCase `mapXDtoToDomain` pattern (`mapSppgReportDtoToDomain`)
 - **Query keys:** Centralized in `src/lib/query-keys.ts`
 - **Containers:** PascalCase with `Container` suffix (`CivilReportContainer`)
 
@@ -216,7 +198,7 @@ export function SppgReportCard({ report }: SppgReportCardProps) {
 - Biome config excludes `**/components/ui` from linting
 
 ### Icons
-and
+
 Use HugeIcons, not Lucide:
 
 ```tsx
@@ -228,8 +210,16 @@ import { HugeiconsIcon } from '@hugeicons/react';
 
 ### Error Handling
 
-- RPC layer: Zod `.parse()` will throw on schema mismatch — this is intentional (fail-fast)
-- Containers: Handle loading/error states from TanStack Query before rendering
+Next.js hides thrown error messages from Server Actions in production, so RPCs return failures as data and `@/rpc` turns them back into errors on the caller's side.
+
+- **Inside an RPC handler**, just throw (or let the API client throw). `createServerRpc` decides what users may see:
+  - Backend 4xx (`ApiClientError`) → the backend message (for validation errors, the first field message).
+  - `UserFacingError` (`@/lib/api`) → its message. Throw this for checks you do yourself, in Indonesian.
+  - Anything else (5xx, network failure, non-JSON body, a mapper bug) → logged to the server console and Sentry, user sees the generic `API_REQUEST_FAILED_MESSAGE`.
+- **Expired sessions** (`auth_expired`) redirect to `/auth/session-expired` — on the server inside `@/rpc`, on the client via the QueryClient caches in `src/components/providers/`.
+- **Mutations:** a failed mutation shows `toast.error(getErrorMessage(error))` globally. Do NOT add your own error toast; to handle the error yourself, set `meta: { errorToast: false }` on the mutation.
+- **Queries:** containers render their own loading/error/empty states. Permanent errors (4xx, expired session) are not retried.
+- Use `getErrorMessage(error)` (`@/lib/api/client-error-handling`) whenever you show an error message yourself.
 - Use `sonner` (`<Toaster />`) for toast notifications (already set up in Providers)
 
 ### State Management
@@ -237,6 +227,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 - **Server state:** TanStack Query (queries + mutations)
 - **Client state:** Zustand stores in `src/hooks/` (see `use-dialog.tsx` pattern)
 - Avoid prop drilling — use Zustand for cross-cutting client concerns
+- Clear the query cache when the signed-in user changes (`useLogin` and `useLogout` already do this)
 
 ## Biome Lint Notes
 
@@ -246,71 +237,64 @@ import { HugeiconsIcon } from '@hugeicons/react';
 
 ## Adding a New Feature (Checklist)
 
-1. **Define DTO schema** in `src/types/dto.ts` and infer the TS type with `z.infer<>`
-2. **Create mapper function** in `src/types/mappers.ts` (DTO → domain model, pure function)
-3. **Create RPC function** in `src/rpc/` that:
-   - Uses `delayedValue()` for mock data during development
-   - Validates with Zod `.parse()`
-   - Maps DTO to domain model
-   - Returns domain model (never exposes DTO)
-4. **Create TanStack Query hook** in `src/hooks/` that calls the RPC function
-5. **Add query key** to `src/lib/query-keys.ts`
-6. **Build container** in `src/containers/`:
-   - Calls hook (client-side) or RPC directly (server-side)
-   - Handles loading/error/empty states
-   - Passes domain objects to components
-7. **Build component** in `src/components/`:
-   - Accepts domain objects as props
-   - Uses shared helpers from `src/lib/formatters/` or `src/lib/ui-mappers/`
-   - Extracts new helpers if you see duplication
-8. **Run verification**: `pnpm format && pnpm build`
+1. **Describe the backend response** in `src/types/api.ts` (`ApiXxx`, reuse `ApiDataResponse<T>` / `ApiListResponse<T>`)
+2. **Add the domain model** to `src/types/ui.ts` if a suitable one does not exist
+3. **Create a mapper** in `src/types/mappers.ts` (pure, defensive: `toNumber`, `toDate`, `toList`, fallbacks)
+4. **Create the RPC** in `src/rpc/` with `createServerRpc("operationName", async ({ api }) => ...)`, returning the domain model; for paginated lists use `normalizePageParams` + `toPaginatedResult` from `@/lib/pagination/to-paginated-result`
+5. **Export it from `src/rpc/index.ts`** through `withUnwrappedResult`
+6. **Add a query key** to `src/lib/query-keys.ts`
+7. **Create a TanStack Query hook** in `src/hooks/` that imports the RPC from `@/rpc` (for responsive list pages, use `useResponsiveList`)
+8. **Build the container** in `src/containers/`: call the hook, handle loading/error/empty states, pass domain objects down
+9. **Build the component** in `src/components/`: domain objects as props, shared helpers from `src/lib/formatters/` or `src/lib/ui-mappers/`
+10. **Run verification**: `pnpm format && pnpm lint:strict && pnpm build`
 
 ### Example: Adding a Reports Feature
 
 ```typescript
-// 1. src/types/dto.ts
-export const ReportDTOSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  created_at: z.string(),
-  image_url: z.string(),
-});
-export type ReportDTO = z.infer<typeof ReportDTOSchema>;
-
-// 2. src/types/mappers.ts
-export const mapReportDtoToDomain = (dto: ReportDTO): TSppgReport => ({
-  id: dto.id,
-  title: dto.title,
-  createdAt: new Date(dto.created_at), // Transform to Date
-  imageUrl: dto.image_url, // camelCase
-});
-
-// 3. src/rpc/reports.ts
-export async function fetchSppgReports(): Promise<TSppgReport[]> {
-  const mockData = await delayedValue([/* mock */], 800);
-  const dto = ReportDTOSchema.array().parse(mockData);
-  return dto.map(mapReportDtoToDomain);
+// 1. src/types/api.ts
+export interface ApiReport {
+  id: string;
+  title?: string | null;
+  created_at?: string | null;
+  attachments?: ApiAttachment[] | null;
 }
 
-// 4. src/hooks/use-sppg-reports.ts
-export function useSppgReports() {
+// 3. src/types/mappers.ts
+export function mapReportDtoToDomain(dto: ApiReport): TReport {
+  return {
+    id: dto.id,
+    title: dto.title ?? "Tanpa judul",
+    createdAt: toDate(dto.created_at),
+    imageUrl: firstAttachmentUrl(dto.attachments),
+  };
+}
+
+// 4. src/rpc/reports.ts ("use server")
+export const fetchReports = createServerRpc(
+  "fetchReports",
+  async ({ api }): Promise<TReport[]> => {
+    const response = await api.get<ApiListResponse<ApiReport>>("/reports");
+    return (response.data ?? []).map(mapReportDtoToDomain);
+  },
+);
+
+// 5. src/rpc/index.ts
+export const fetchReports = withUnwrappedResult(fetchReportsRpc);
+
+// 7. src/hooks/use-reports.ts
+export function useReports() {
   return useQuery({
-    queryKey: queryKeys.reports.list(),
-    queryFn: fetchSppgReports,
+    queryKey: ["reports"], // add a factory to src/lib/query-keys.ts
+    queryFn: () => fetchReports(),
   });
 }
 
-// 5. src/containers/sppg-report-container.tsx
-export function SppgReportContainer() {
-  const { data: reports, isLoading } = useSppgReports();
+// 8. src/containers/report-container.tsx
+export function ReportContainer() {
+  const { data: reports, isError, isLoading } = useReports();
   if (isLoading) return <Skeleton />;
-  return reports?.map(report => <SppgReportCard report={report} />);
-}
-
-// 6. src/components/reports/sppg-report-card.tsx
-export function SppgReportCard({ report }: { report: TSppgReport }) {
-  const postedAt = formatShortDate(report.postedAt); // Shared helper
-  return <Card>{/* render */}</Card>;
+  if (isError) return <p>Gagal memuat laporan.</p>;
+  return reports?.map((report) => <ReportCard key={report.id} report={report} />);
 }
 ```
 

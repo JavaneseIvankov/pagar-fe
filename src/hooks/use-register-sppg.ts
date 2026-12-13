@@ -1,11 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import * as z from "zod/v3";
 
-import { registerUser } from "@/rpc";
+import { useRegisterAccount } from "./use-auth-mutations";
 
 export const registerSppgSchema = z
   .object({
@@ -38,8 +35,7 @@ export const registerSppgSchema = z
 export type RegisterSppgFormValues = z.infer<typeof registerSppgSchema>;
 
 export function useRegisterSppg() {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const registration = useRegisterAccount();
   const {
     register,
     handleSubmit,
@@ -58,24 +54,14 @@ export function useRegisterSppg() {
   });
 
   const onSubmit = handleSubmit((data) => {
-    startTransition(async () => {
-      const result = await registerUser({
-        bgnCode: data.kodeBgn || undefined,
-        email: data.email,
-        password: data.kataSandi,
-        role: "SPPG",
-        sppgAddress: data.alamatSppg,
-        sppgName: data.namaSppg,
-        username: data.username,
-      });
-
-      if (result.status === "error") {
-        toast.error(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      router.push(result.redirectTo);
+    registration.mutate({
+      bgnCode: data.kodeBgn || undefined,
+      email: data.email,
+      password: data.kataSandi,
+      role: "SPPG",
+      sppgAddress: data.alamatSppg,
+      sppgName: data.namaSppg,
+      username: data.username,
     });
   });
 
@@ -83,6 +69,7 @@ export function useRegisterSppg() {
     register,
     onSubmit,
     errors,
-    isPending,
+    // Stay disabled while the redirect after success is underway.
+    isPending: registration.isPending || registration.isSuccess,
   };
 }

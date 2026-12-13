@@ -1,7 +1,9 @@
 "use server";
 
-import { API_REQUEST_FAILED_MESSAGE, dto, UserFacingError } from "@/lib/api";
+import { UserFacingError } from "@/lib/api";
+import type { ApiCreatedDailyReport, ApiDataResponse } from "@/types";
 import { createServerRpc } from "./server-rpc";
+import { getImageAttachments, pickFormFields } from "./upload-form";
 
 export type SubmitSppgDailyReportResult = {
   id: string;
@@ -9,79 +11,45 @@ export type SubmitSppgDailyReportResult = {
   totalExpense: number;
 };
 
-function getSingleValue(formData: FormData, key: string) {
-  const value = formData.get(key);
+const DAILY_REPORT_FIELDS = [
+  "date_report",
+  "menu_name",
+  "meal_time",
+  "total_portion",
+  "description",
+  "energy",
+  "protein",
+  "fat",
+  "carbohydrate",
+  "budgets",
+];
 
-  return typeof value === "string" ? value : "";
-}
+export const submitSppgDailyReport = createServerRpc(
+  "submitSppgDailyReport",
+  async ({ api }, formData: FormData): Promise<SubmitSppgDailyReportResult> => {
+    const attachments = getImageAttachments(formData, "attachments");
 
-function ensureSupportedImageAttachments(attachments: File[]) {
-  if (attachments.length === 0 || attachments.length > 2) {
-    throw new UserFacingError(
-      "Lampiran laporan harian harus berjumlah 1 sampai 2 file.",
-    );
-  }
-
-  for (const attachment of attachments) {
-    if (!["image/jpeg", "image/png", "image/webp"].includes(attachment.type)) {
+    if (attachments.length === 0 || attachments.length > 2) {
       throw new UserFacingError(
-        "Lampiran hanya boleh berupa JPG, PNG, atau WEBP.",
+        "Lampiran laporan harian harus berjumlah 1 sampai 2 file.",
       );
     }
 
-    if (attachment.size > 3 * 1024 * 1024) {
-      throw new UserFacingError("Ukuran setiap lampiran maksimal 3MB.");
+    const form = pickFormFields(formData, DAILY_REPORT_FIELDS);
+
+    for (const file of attachments) {
+      form.append("attachments", file);
     }
-  }
-}
 
-function getAttachments(formData: FormData) {
-  const attachments = formData
-    .getAll("attachments")
-    .filter((value): value is File => value instanceof File && value.size > 0);
-
-  ensureSupportedImageAttachments(attachments);
-
-  return attachments;
-}
-
-export const submitSppgDailyReport = createServerRpc(
-  {
-    operation: "submitSppgDailyReport",
-  },
-  async (
-    { client, parse },
-    formData: FormData,
-  ): Promise<SubmitSppgDailyReportResult> => {
-    const attachments = getAttachments(formData);
-    const parsedPayload = parse(
-      dto.createSppgDailyReportBodySchema,
-      {
-        date_report: getSingleValue(formData, "date_report"),
-        menu_name: getSingleValue(formData, "menu_name"),
-        description: getSingleValue(formData, "description"),
-        meal_time: getSingleValue(formData, "meal_time"),
-        total_portion: Number(getSingleValue(formData, "total_portion")),
-        energy: Number(getSingleValue(formData, "energy")),
-        protein: Number(getSingleValue(formData, "protein")),
-        fat: Number(getSingleValue(formData, "fat")),
-        carbohydrate: Number(getSingleValue(formData, "carbohydrate")),
-        budgets: JSON.parse(getSingleValue(formData, "budgets") || "[]"),
-      },
-      "payload",
-      API_REQUEST_FAILED_MESSAGE,
+    const response = await api.post<ApiDataResponse<ApiCreatedDailyReport>>(
+      "/sppg/daily_report",
+      { form },
     );
-    const response = await client.createSppgDailyReport({
-      body: parsedPayload,
-      files: {
-        attachments,
-      },
-    });
 
     return {
       id: response.data.id_daily_report,
-      message: response.message,
-      totalExpense: response.data.total_expense,
+      message: response.message ?? "Laporan harian berhasil dikirim.",
+      totalExpense: Number(response.data.total_expense) || 0,
     };
   },
 );

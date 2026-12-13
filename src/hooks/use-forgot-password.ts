@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTransition } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod/v3";
@@ -13,7 +13,6 @@ export const forgotPasswordSchema = z.object({
 export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
 
 export function useForgotPassword() {
-  const [isPending, startTransition] = useTransition();
   const {
     register,
     handleSubmit,
@@ -26,24 +25,22 @@ export function useForgotPassword() {
     },
   });
 
-  const onSubmit = handleSubmit((data) => {
-    startTransition(async () => {
-      const result = await requestPasswordReset(data);
-
-      if (result.status === "error") {
-        toast.error(result.message);
-        return;
-      }
-
+  const passwordReset = useMutation({
+    mutationFn: requestPasswordReset,
+    onSuccess: (result) => {
       toast.success(result.message);
       reset();
-    });
+    },
+  });
+
+  const onSubmit = handleSubmit((data) => {
+    passwordReset.mutate(data);
   });
 
   return {
     register,
     onSubmit,
     errors,
-    isPending,
+    isPending: passwordReset.isPending,
   };
 }

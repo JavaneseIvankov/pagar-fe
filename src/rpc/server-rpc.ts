@@ -2,34 +2,19 @@ import "server-only";
 
 import * as Sentry from "@sentry/nextjs";
 import { unstable_rethrow } from "next/navigation";
-import type { z } from "zod/v3";
 import {
   API_REQUEST_FAILED_MESSAGE,
-  API_RESPONSE_INVALID_MESSAGE,
-  AUTH_SESSION_EXPIRED_MESSAGE,
   type ApiClient,
   ApiClientError,
-  parseWithMonitoring,
+  ServerRpcCallError,
+  type ServerRpcError,
   UserFacingError,
 } from "@/lib/api";
-import { createServerApiClient } from "./server-api-client";
-import type { ServerRpcError, ServerRpcResult } from "./server-rpc-result";
-
-type ParseMetadata = Record<string, unknown>;
+import { getServerApiClient } from "./server-api-client";
+import type { ServerRpcResult } from "./server-rpc-result";
 
 export interface ServerRpcContext {
-  client: ApiClient;
-  parse<TSchema extends z.ZodTypeAny>(
-    schema: TSchema,
-    payload: unknown,
-    step: string,
-    publicMessage?: string,
-    metadata?: ParseMetadata,
-  ): z.output<TSchema>;
-}
-
-export interface CreateServerRpcOptions {
-  operation: string;
+  api: ApiClient;
 }
 
 function reportUnexpectedRpcError(error: unknown, operation: string) {
@@ -44,27 +29,24 @@ function reportUnexpectedRpcError(error: unknown, operation: string) {
 
 /**
  * Decides what the caller may see. Backend 4xx messages and `UserFacingError`
- * messages are meant for users; anything else (5xx, network, bugs) is logged
- * and replaced with a generic message.
+ * messages are meant for users. Anything else (5xx, network errors, response
+ * shapes the mappers could not read, bugs) is reported and replaced with a
+ * generic message.
  */
 function toServerRpcError(error: unknown, operation: string): ServerRpcError {
-  if (error instanceof ApiClientError) {
-    if (error.code === "auth_expired") {
-      return {
-        code: "auth_expired",
-        message: AUTH_SESSION_EXPIRED_MESSAGE,
-        status: error.status,
-      };
-    }
+  if (error instanceof ApiClientError && error.status < 500) {
+    return {
+      code: error.code,
+      message: error.message,
+      status: error.status,
+    };
+  }
 
-    if (error.status < 500) {
-      return {
-        code: "request_failed",
-        message: error.message,
-        status: error.status,
-      };
-    }
-  } else if (error instanceof UserFacingError) {
+  if (error instanceof ServerRpcCallError) {
+    return { code: error.code, message: error.message, status: error.status };
+  }
+
+  if (error instanceof UserFacingError) {
     return { code: "request_failed", message: error.message };
   }
 
@@ -84,31 +66,21 @@ function toServerRpcError(error: unknown, operation: string): ServerRpcError {
  * result back into data or a thrown error and handles expired sessions.
  */
 export function createServerRpc<TArgs extends unknown[], TResult>(
-  options: CreateServerRpcOptions,
+  operation: string,
   handler: (context: ServerRpcContext, ...args: TArgs) => Promise<TResult>,
 ) {
   return async (...args: TArgs): Promise<ServerRpcResult<TResult>> => {
-    const context: ServerRpcContext = {
-      client: createServerApiClient(),
-      parse(schema, payload, step, publicMessage, metadata) {
-        return parseWithMonitoring({
-          schema,
-          payload,
-          operation: `rpc:${options.operation}:${step}`,
-          publicMessage: publicMessage ?? API_RESPONSE_INVALID_MESSAGE,
-          metadata,
-        });
-      },
-    };
-
     try {
-      return { ok: true, data: await handler(context, ...args) };
+      return {
+        ok: true,
+        data: await handler({ api: getServerApiClient() }, ...args),
+      };
     } catch (error) {
       // redirect(), notFound() and dynamic-rendering bailouts are control
       // flow for Next.js, not failures.
       unstable_rethrow(error);
 
-      return { ok: false, error: toServerRpcError(error, options.operation) };
+      return { ok: false, error: toServerRpcError(error, operation) };
     }
   };
 }

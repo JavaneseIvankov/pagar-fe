@@ -59,11 +59,6 @@ export function AdminKelolaAkunContainer() {
         onSuccess: () => {
           toast.success(`Akun ${account.username} berhasil disetujui.`);
         },
-        onError: (error) => {
-          toast.error(
-            error instanceof Error ? error.message : "Gagal menyetujui akun.",
-          );
-        },
       },
     );
   };
@@ -85,25 +80,17 @@ export function AdminKelolaAkunContainer() {
         onSuccess: () => {
           toast.success(`Akun ${account.username} ditolak.`);
         },
-        onError: (error) => {
-          toast.error(
-            error instanceof Error ? error.message : "Gagal menolak akun.",
-          );
-        },
       },
     );
   };
 
-  const handleCreateAkun = async (input: TAdminCreateManagedAccountInput) => {
-    try {
-      const result = await createAccountMutation.mutateAsync(input);
-      toast.success(`Akun ${result.user.username} berhasil dibuat.`);
-      setIsCreateAkunDialogOpen(false);
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Gagal membuat akun.",
-      );
-    }
+  const handleCreateAkun = (input: TAdminCreateManagedAccountInput) => {
+    createAccountMutation.mutate(input, {
+      onSuccess: (result) => {
+        toast.success(`Akun ${result.user.username} berhasil dibuat.`);
+        setIsCreateAkunDialogOpen(false);
+      },
+    });
   };
 
   return (

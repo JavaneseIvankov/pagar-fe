@@ -9,30 +9,16 @@ import { fetchPublicReviews } from "@/rpc";
 export default async function PublicReportPage() {
   const queryClient = createServerQueryClient();
 
-  await Promise.all([
-    queryClient.prefetchQuery({
-      queryKey: queryKeys.publicReviews.list({
-        page: 1,
-        limit: REPORT_LIST_PAGE_SIZE,
-      }),
-      queryFn: () =>
-        fetchPublicReviews({
-          page: 1,
-          limit: REPORT_LIST_PAGE_SIZE,
-        }),
+  // Only the first page: the mobile feed starts from it too (see
+  // useResponsiveList), so no separate infinite-query prefetch is needed.
+  await queryClient.prefetchQuery({
+    queryKey: queryKeys.publicReviews.list({
+      page: 1,
+      limit: REPORT_LIST_PAGE_SIZE,
     }),
-    queryClient.prefetchInfiniteQuery({
-      queryKey: queryKeys.publicReviews.infinite({
-        limit: REPORT_LIST_PAGE_SIZE,
-      }),
-      queryFn: ({ pageParam }) =>
-        fetchPublicReviews({
-          page: pageParam,
-          limit: REPORT_LIST_PAGE_SIZE,
-        }),
-      initialPageParam: 1,
-    }),
-  ]);
+    queryFn: () =>
+      fetchPublicReviews({ page: 1, limit: REPORT_LIST_PAGE_SIZE }),
+  });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

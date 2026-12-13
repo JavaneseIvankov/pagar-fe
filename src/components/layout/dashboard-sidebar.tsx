@@ -2,8 +2,6 @@
 
 import { Logout01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -12,7 +10,7 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { logoutUser } from "@/rpc";
+import { useLogout } from "@/hooks/use-logout";
 import type { TAuthSession, TRole } from "@/types";
 import { DashboardAppLogo } from "../dashboard/dashboard-app-logo";
 import { DashboardSidebarNav } from "./dashboard-sidebar-nav";
@@ -35,16 +33,9 @@ export function DashboardSidebar({
 }: {
   session: TAuthSession | null;
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-
-  const handleLogout = () => {
-    startTransition(async () => {
-      await logoutUser();
-      router.replace("/auth/masuk");
-      router.refresh();
-    });
-  };
+  const { isPending, logout: handleLogout } = useLogout({
+    redirectTo: "/auth/masuk",
+  });
 
   return (
     <Sidebar className="border-r-0" collapsible="icon">

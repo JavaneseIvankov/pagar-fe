@@ -1,15 +1,19 @@
 "use server";
 
-import { mapSppgDashboardDtoToDomain, type TSppgDashboard } from "@/types";
+import {
+  type ApiDataResponse,
+  type ApiSppgDashboard,
+  mapSppgDashboardDtoToDomain,
+  type TSppgDashboard,
+} from "@/types";
 import { createServerRpc } from "./server-rpc";
 
 export const fetchSppgDashboard = createServerRpc(
-  {
-    operation: "fetchSppgDashboard",
-  },
-  async ({ client }): Promise<TSppgDashboard> => {
-    const dto = await client.getSppgDashboard();
+  "fetchSppgDashboard",
+  async ({ api }): Promise<TSppgDashboard> => {
+    const response =
+      await api.get<ApiDataResponse<ApiSppgDashboard>>("/sppg/dashboard");
 
-    return mapSppgDashboardDtoToDomain(dto.data);
+    return mapSppgDashboardDtoToDomain(response.data);
   },
 );

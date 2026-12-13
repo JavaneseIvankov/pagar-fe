@@ -1,282 +1,98 @@
 "use server";
 
-import { ApiClientError } from "@/lib/api";
 import { getAuthenticatedLandingPath } from "@/lib/auth/navigation";
 import { getSafeReturnToPath } from "@/lib/auth/redirects";
 import { clearAuthSession, setAuthSession } from "@/lib/auth/server";
 import {
+  type ApiDataResponse,
+  type ApiLogin,
+  type ApiMessageResponse,
   mapLoginDtoToDomain,
-  mapRegisterDtoToDomain,
-  type TAuthRegistrationResult,
 } from "@/types";
+import { type RegisterAccountInput, registerAccount } from "./register-account";
 import { createServerRpc } from "./server-rpc";
-import { unwrapServerRpcResult } from "./server-rpc-result";
 
-type AuthActionErrorResult = {
-  message: string;
-  status: "error";
-};
+const LOGIN_PATH = "/auth/masuk";
 
-type AuthActionSuccessResult = {
+export type AuthRedirectResult = {
   message: string;
   redirectTo: string;
-  status: "success";
 };
 
-export type AuthActionResult = AuthActionErrorResult | AuthActionSuccessResult;
-
-type PasswordRecoveryErrorResult = {
-  message: string;
-  status: "error";
-};
-
-type PasswordRecoverySuccessResult = {
-  message: string;
-  redirectTo?: string;
-  status: "success";
-};
-
-export type PasswordRecoveryActionResult =
-  | PasswordRecoveryErrorResult
-  | PasswordRecoverySuccessResult;
-
-type LoginUserInput = {
+export type LoginUserInput = {
   password: string;
   returnTo?: string;
   username: string;
 };
 
-type RequestPasswordResetInput = {
-  email: string;
-};
-
-type ResetPasswordInput = {
+export type ResetPasswordInput = {
   newPassword: string;
   token: string;
 };
 
-type RegisterPublicInput = {
-  email: string;
-  password: string;
-  role: "PUBLIC";
-  username: string;
-};
+export type RegisterUserInput = RegisterAccountInput;
 
-type RegisterSchoolInput = {
-  email: string;
-  password: string;
-  registrationCode?: string;
-  role: "SCHOOL";
-  schoolAddress: string;
-  schoolName: string;
-  username: string;
-};
-
-type RegisterSppgInput = {
-  bgnCode?: string;
-  email: string;
-  password: string;
-  role: "SPPG";
-  sppgAddress: string;
-  sppgName: string;
-  username: string;
-};
-
-type RegisterUserInput =
-  | RegisterPublicInput
-  | RegisterSchoolInput
-  | RegisterSppgInput;
-
-function getErrorMessage(error: unknown, fallbackMessage: string) {
-  if (error instanceof ApiClientError) {
-    return error.message;
-  }
-
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return fallbackMessage;
-}
-
-const registerWithBackend = createServerRpc(
-  {
-    operation: "registerWithBackend",
-  },
-  async (
-    { client },
-    input: RegisterUserInput,
-  ): Promise<TAuthRegistrationResult> => {
-    if (input.role === "PUBLIC") {
-      const response = await client.registerPublic({
-        body: {
-          email: input.email,
-          password: input.password,
-          username: input.username,
-        },
-      });
-
-      return mapRegisterDtoToDomain(response);
-    }
-
-    if (input.role === "SCHOOL") {
-      const response = await client.registerSchool({
-        body: {
-          email: input.email,
-          password: input.password,
-          registration_code: input.registrationCode,
-          school_address: input.schoolAddress,
-          school_name: input.schoolName,
-          username: input.username,
-        },
-      });
-
-      return mapRegisterDtoToDomain(response);
-    }
-
-    const response = await client.registerSppg({
-      body: {
-        bgn_code: input.bgnCode,
-        email: input.email,
-        password: input.password,
-        sppg_address: input.sppgAddress,
-        sppg_name: input.sppgName,
-        username: input.username,
-      },
+export const loginUser = createServerRpc(
+  "loginUser",
+  async ({ api }, input: LoginUserInput): Promise<AuthRedirectResult> => {
+    const response = await api.post<ApiDataResponse<ApiLogin>>("/auth/login", {
+      auth: false,
+      body: { username: input.username, password: input.password },
     });
-
-    return mapRegisterDtoToDomain(response);
-  },
-);
-
-const loginWithBackend = createServerRpc(
-  {
-    operation: "loginWithBackend",
-  },
-  async ({ client }, input: LoginUserInput) => {
-    return client.login({
-      body: {
-        password: input.password,
-        username: input.username,
-      },
-    });
-  },
-);
-
-const requestPasswordResetWithBackend = createServerRpc(
-  {
-    operation: "requestPasswordResetWithBackend",
-  },
-  async ({ client }, input: RequestPasswordResetInput) => {
-    return client.forgotPassword({
-      body: {
-        email: input.email,
-      },
-    });
-  },
-);
-
-const resetPasswordWithBackend = createServerRpc(
-  {
-    operation: "resetPasswordWithBackend",
-  },
-  async ({ client }, input: ResetPasswordInput) => {
-    return client.resetPassword({
-      params: {
-        token: input.token,
-      },
-      body: {
-        newPassword: input.newPassword,
-      },
-    });
-  },
-);
-
-export async function loginUser(
-  input: LoginUserInput,
-): Promise<AuthActionResult> {
-  try {
-    const response = unwrapServerRpcResult(await loginWithBackend(input));
     const session = mapLoginDtoToDomain(response.data);
-    const safeReturnTo = getSafeReturnToPath(input.returnTo);
 
     await setAuthSession(session);
 
     return {
-      status: "success",
-      message: response.message,
+      message: response.message ?? "Berhasil masuk.",
       redirectTo:
-        safeReturnTo ?? getAuthenticatedLandingPath(session.user.role),
+        getSafeReturnToPath(input.returnTo) ??
+        getAuthenticatedLandingPath(session.user.role),
     };
-  } catch (error) {
-    return {
-      status: "error",
-      message: getErrorMessage(error, "Gagal masuk ke akun Anda."),
-    };
-  }
-}
+  },
+);
 
-export async function registerUser(
-  input: RegisterUserInput,
-): Promise<AuthActionResult> {
-  try {
-    const result = unwrapServerRpcResult(await registerWithBackend(input));
+export const registerUser = createServerRpc(
+  "registerUser",
+  async ({ api }, input: RegisterUserInput): Promise<AuthRedirectResult> => {
+    const result = await registerAccount(api, input);
 
-    return {
-      status: "success",
-      message: result.message,
-      redirectTo: "/auth/masuk",
-    };
-  } catch (error) {
-    return {
-      status: "error",
-      message: getErrorMessage(error, "Gagal mendaftarkan akun."),
-    };
-  }
-}
+    return { message: result.message, redirectTo: LOGIN_PATH };
+  },
+);
 
-export async function requestPasswordReset(
-  input: RequestPasswordResetInput,
-): Promise<PasswordRecoveryActionResult> {
-  try {
-    const result = unwrapServerRpcResult(
-      await requestPasswordResetWithBackend(input),
+export const requestPasswordReset = createServerRpc(
+  "requestPasswordReset",
+  async ({ api }, input: { email: string }): Promise<{ message: string }> => {
+    const response = await api.post<ApiMessageResponse>(
+      "/auth/forgot_password",
+      { auth: false, body: { email: input.email } },
     );
 
     return {
-      status: "success",
-      message: result.message,
+      message:
+        response.message ??
+        "Jika email terdaftar, tautan reset kata sandi telah dikirim.",
     };
-  } catch (error) {
-    return {
-      status: "error",
-      message: getErrorMessage(
-        error,
-        "Gagal memproses permintaan reset kata sandi.",
-      ),
-    };
-  }
-}
+  },
+);
 
-export async function resetPassword(
-  input: ResetPasswordInput,
-): Promise<PasswordRecoveryActionResult> {
-  try {
-    const result = unwrapServerRpcResult(await resetPasswordWithBackend(input));
+export const resetPassword = createServerRpc(
+  "resetPassword",
+  async ({ api }, input: ResetPasswordInput): Promise<AuthRedirectResult> => {
+    const response = await api.post<ApiMessageResponse>(
+      `/auth/reset_password/${encodeURIComponent(input.token)}`,
+      { auth: false, body: { newPassword: input.newPassword } },
+    );
 
     return {
-      status: "success",
-      message: result.message,
-      redirectTo: "/auth/masuk",
+      message: response.message ?? "Kata sandi berhasil diperbarui.",
+      redirectTo: LOGIN_PATH,
     };
-  } catch (error) {
-    return {
-      status: "error",
-      message: getErrorMessage(error, "Gagal mengatur ulang kata sandi."),
-    };
-  }
-}
+  },
+);
 
+/** Only clears the session cookie; the backend keeps no session. */
 export async function logoutUser() {
   await clearAuthSession();
 }

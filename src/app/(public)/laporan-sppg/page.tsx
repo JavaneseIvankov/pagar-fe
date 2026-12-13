@@ -9,30 +9,15 @@ import { fetchSppgReports } from "@/rpc";
 export default async function SppgReportPage() {
   const queryClient = createServerQueryClient();
 
-  await Promise.all([
-    queryClient.prefetchQuery({
-      queryKey: queryKeys.reports.list({
-        page: 1,
-        limit: REPORT_LIST_PAGE_SIZE,
-      }),
-      queryFn: () =>
-        fetchSppgReports({
-          page: 1,
-          limit: REPORT_LIST_PAGE_SIZE,
-        }),
+  // Only the first page: the mobile feed starts from it too (see
+  // useResponsiveList), so no separate infinite-query prefetch is needed.
+  await queryClient.prefetchQuery({
+    queryKey: queryKeys.reports.list({
+      page: 1,
+      limit: REPORT_LIST_PAGE_SIZE,
     }),
-    queryClient.prefetchInfiniteQuery({
-      queryKey: queryKeys.reports.infinite({
-        limit: REPORT_LIST_PAGE_SIZE,
-      }),
-      queryFn: ({ pageParam }) =>
-        fetchSppgReports({
-          page: pageParam,
-          limit: REPORT_LIST_PAGE_SIZE,
-        }),
-      initialPageParam: 1,
-    }),
-  ]);
+    queryFn: () => fetchSppgReports({ page: 1, limit: REPORT_LIST_PAGE_SIZE }),
+  });
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

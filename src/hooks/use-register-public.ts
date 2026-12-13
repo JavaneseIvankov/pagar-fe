@@ -1,11 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import * as z from "zod/v3";
 
-import { registerUser } from "@/rpc";
+import { useRegisterAccount } from "./use-auth-mutations";
 
 export const registerPublicSchema = z
   .object({
@@ -31,8 +28,7 @@ export const registerPublicSchema = z
 export type RegisterPublicFormValues = z.infer<typeof registerPublicSchema>;
 
 export function useRegisterPublic() {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const registration = useRegisterAccount();
   const {
     register,
     handleSubmit,
@@ -48,21 +44,11 @@ export function useRegisterPublic() {
   });
 
   const onSubmit = handleSubmit((data) => {
-    startTransition(async () => {
-      const result = await registerUser({
-        email: data.email,
-        password: data.kataSandi,
-        role: "PUBLIC",
-        username: data.username,
-      });
-
-      if (result.status === "error") {
-        toast.error(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      router.push(result.redirectTo);
+    registration.mutate({
+      email: data.email,
+      password: data.kataSandi,
+      role: "PUBLIC",
+      username: data.username,
     });
   });
 
@@ -70,6 +56,7 @@ export function useRegisterPublic() {
     register,
     onSubmit,
     errors,
-    isPending,
+    // Stay disabled while the redirect after success is underway.
+    isPending: registration.isPending || registration.isSuccess,
   };
 }

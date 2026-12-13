@@ -1,9 +1,13 @@
 "use server";
 
-import z from "zod/v3";
-import { UserFacingError } from "@/lib/api";
-import { getAuthSession, requireCurrentRole } from "@/lib/auth/server";
+import { requireCurrentRole } from "@/lib/auth/server";
 import {
+  type ApiAdminProfile,
+  type ApiDataResponse,
+  type ApiMessageResponse,
+  type ApiPublicProfile,
+  type ApiSchoolProfile,
+  type ApiSppgProfile,
   mapAdminProfileDtoToDomain,
   mapPublicProfileDtoToDomain,
   mapSchoolProfileDtoToDomain,
@@ -13,134 +17,6 @@ import {
   type TSppgProfile,
 } from "@/types";
 import { createServerRpc } from "./server-rpc";
-
-// TODO: Replace with actual API mock or call (once shape is established)
-const currentProfileSchema = z.discriminatedUnion("role", [
-  z.object({
-    role: z.literal("PUBLIC"),
-    id: z.string(),
-    username: z.string(),
-    displayName: z.string(),
-    email: z.string().email(),
-  }),
-  z.object({
-    role: z.literal("SCHOOL"),
-    id: z.string(),
-    username: z.string(),
-    schoolId: z.string(),
-    schoolName: z.string(),
-    address: z.string(),
-    displayName: z.string(),
-    email: z.string().email(),
-  }),
-]);
-
-const currentSppgProfileSchema = z.object({
-  role: z.literal("SPPG"),
-  id: z.string(),
-  username: z.string(),
-  sppgId: z.string(),
-  sppgName: z.string(),
-  address: z.string(),
-  description: z.string(),
-  email: z.string().email(),
-  location: z.string(),
-  registrationCode: z.string(),
-  accountStatus: z.enum(["PENDING", "APPROVED", "REJECTED"]),
-});
-
-const currentAdminProfileSchema = z.object({
-  role: z.literal("ADMIN"),
-  id: z.string(),
-  username: z.string(),
-  name: z.string(),
-  email: z.string().email(),
-  accessDetails: z.array(
-    z.object({
-      id: z.string(),
-      label: z.string(),
-    }),
-  ),
-});
-
-type CurrentProfileMock = z.infer<typeof currentProfileSchema>;
-
-export const fetchCurrentProfile = createServerRpc(
-  {
-    operation: "fetchCurrentProfile",
-  },
-  async ({ client, parse }): Promise<TCurrentProfile> => {
-    const session = await getAuthSession();
-
-    if (session?.user.role === "SCHOOL") {
-      const dto = await client.getSchoolProfile();
-
-      return parse(
-        currentProfileSchema,
-        mapSchoolProfileDtoToDomain(dto.data, {
-          username: session.user.username,
-        }),
-        "school-profile",
-      );
-    }
-
-    if (session?.user.role === "PUBLIC") {
-      const dto = await client.getPublicProfile();
-
-      return parse(
-        currentProfileSchema,
-        mapPublicProfileDtoToDomain(dto.data, {
-          userId: session.user.id,
-        }) satisfies CurrentProfileMock,
-        "public-profile",
-      );
-    }
-
-    if (!session) {
-      throw new UserFacingError("Sesi profil tidak ditemukan.");
-    }
-
-    throw new UserFacingError(
-      "Profil saat ini hanya tersedia untuk publik dan sekolah.",
-    );
-  },
-);
-
-export const fetchCurrentSppgProfile = createServerRpc(
-  {
-    operation: "fetchCurrentSppgProfile",
-  },
-  async ({ client, parse }): Promise<TSppgProfile> => {
-    const dto = await client.getSppgProfile();
-
-    return parse(
-      currentSppgProfileSchema,
-      mapSppgProfileDtoToDomain(dto.data),
-      "response",
-    );
-  },
-);
-
-export const fetchCurrentAdminProfile = createServerRpc(
-  {
-    operation: "fetchCurrentAdminProfile",
-  },
-  async ({ client, parse }): Promise<TAdminProfile> => {
-    const session = await requireCurrentRole(
-      ["ADMIN"],
-      "Profil admin hanya tersedia untuk akun admin.",
-    );
-    const dto = await client.getAdminProfile();
-
-    return parse(
-      currentAdminProfileSchema,
-      mapAdminProfileDtoToDomain(dto.data, {
-        userId: session.user.id,
-      }),
-      "admin-profile",
-    );
-  },
-);
 
 export type UpdateCurrentSchoolProfileInput = {
   address: string;
@@ -159,86 +35,119 @@ export type UpdateCurrentAdminProfileInput = {
   username: string;
 };
 
-export const updateCurrentSchoolProfile = createServerRpc(
-  {
-    operation: "updateCurrentSchoolProfile",
+export const fetchCurrentProfile = createServerRpc(
+  "fetchCurrentProfile",
+  async ({ api }): Promise<TCurrentProfile> => {
+    const session = await requireCurrentRole(
+      ["PUBLIC", "SCHOOL"],
+      "Profil saat ini hanya tersedia untuk publik dan sekolah.",
+    );
+
+    if (session.user.role === "SCHOOL") {
+      const response =
+        await api.get<ApiDataResponse<ApiSchoolProfile>>("/school/profile");
+
+      return mapSchoolProfileDtoToDomain(response.data, session.user.username);
+    }
+
+    const response =
+      await api.get<ApiDataResponse<ApiPublicProfile>>("/public/profile");
+
+    return mapPublicProfileDtoToDomain(response.data, session.user.id);
   },
+);
+
+export const fetchCurrentSppgProfile = createServerRpc(
+  "fetchCurrentSppgProfile",
+  async ({ api }): Promise<TSppgProfile> => {
+    const response =
+      await api.get<ApiDataResponse<ApiSppgProfile>>("/sppg/profile");
+
+    return mapSppgProfileDtoToDomain(response.data);
+  },
+);
+
+export const fetchCurrentAdminProfile = createServerRpc(
+  "fetchCurrentAdminProfile",
+  async ({ api }): Promise<TAdminProfile> => {
+    const session = await requireCurrentRole(
+      ["ADMIN"],
+      "Profil admin hanya tersedia untuk akun admin.",
+    );
+    const response =
+      await api.get<ApiDataResponse<ApiAdminProfile>>("/admin/profile");
+
+    return mapAdminProfileDtoToDomain(response.data, session.user.id);
+  },
+);
+
+export const updateCurrentSchoolProfile = createServerRpc(
+  "updateCurrentSchoolProfile",
   async (
-    { client, parse },
+    { api },
     input: UpdateCurrentSchoolProfileInput,
   ): Promise<TCurrentProfile> => {
     const session = await requireCurrentRole(
       ["SCHOOL"],
       "Pembaruan profil sekolah hanya tersedia untuk akun sekolah.",
     );
-
-    const dto = await client.updateSchoolProfile({
-      body: {
-        school_address: input.address,
-        school_name: input.schoolName,
+    const response = await api.put<ApiDataResponse<ApiSchoolProfile>>(
+      "/school/profile",
+      {
+        body: {
+          school_address: input.address,
+          school_name: input.schoolName,
+        },
       },
-    });
-
-    return parse(
-      currentProfileSchema,
-      mapSchoolProfileDtoToDomain(dto.data, {
-        username: session.user.username,
-      }),
-      "updated-school-profile",
     );
+
+    return mapSchoolProfileDtoToDomain(response.data, session.user.username);
   },
 );
 
 export const updateCurrentSppgProfile = createServerRpc(
-  {
-    operation: "updateCurrentSppgProfile",
-  },
+  "updateCurrentSppgProfile",
   async (
-    { client },
+    { api },
     input: UpdateCurrentSppgProfileInput,
   ): Promise<{ message: string }> => {
     await requireCurrentRole(
       ["SPPG"],
       "Pembaruan profil SPPG hanya tersedia untuk akun SPPG.",
     );
-
-    const dto = await client.updateSppgProfile({
+    const response = await api.put<ApiMessageResponse>("/sppg/profile", {
       body: {
         sppg_name: input.sppgName,
         sppg_address: input.address,
       },
     });
 
-    return {
-      message: dto.message,
-    };
+    return { message: response.message ?? "Profil SPPG berhasil diperbarui." };
   },
 );
 
 export const updateCurrentAdminProfile = createServerRpc(
-  {
-    operation: "updateCurrentAdminProfile",
-  },
+  "updateCurrentAdminProfile",
   async (
-    { client },
+    { api },
     input: UpdateCurrentAdminProfileInput,
   ): Promise<{ message: string }> => {
     await requireCurrentRole(
       ["ADMIN"],
       "Pembaruan profil admin hanya tersedia untuk akun admin.",
     );
-
-    const dto = await client.updateProfile({
-      body: {
-        name: input.name,
-        username: input.username,
-        email: input.email,
-        password: input.password,
+    const response = await api.patch<ApiMessageResponse>(
+      "/admin/accounts/profile",
+      {
+        body: {
+          name: input.name,
+          username: input.username,
+          email: input.email,
+          password: input.password || undefined,
+        },
       },
-    });
+    );
 
-    return {
-      message: dto.message,
-    };
+    return { message: response.message ?? "Profil admin berhasil diperbarui." };
   },
 );

@@ -3,10 +3,9 @@
 import { Add01Icon, Home01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { logoutUser } from "@/rpc";
+import { useLogout } from "@/hooks/use-logout";
 import type { TAuthSession, TRole } from "@/types";
 import { AppLogo } from "./app-logo";
 import ProfileButton from "./profile/profile-button";
@@ -42,8 +41,6 @@ function getProfileHref(role: TRole) {
 
 export function AppHeader({ session }: { session: TAuthSession | null }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [, startTransition] = useTransition();
   const showBrandAndSearch = SEARCH_ENABLED_ROUTES.some(
     (route) => pathname === route.trim(),
   );
@@ -52,13 +49,7 @@ export function AppHeader({ session }: { session: TAuthSession | null }) {
     session.user.role === "PUBLIC" ||
     session.user.role === "SCHOOL";
 
-  const handleLogout = () => {
-    startTransition(async () => {
-      await logoutUser();
-      router.replace("/auth/masuk");
-      router.refresh();
-    });
-  };
+  const { logout: handleLogout } = useLogout({ redirectTo: "/auth/masuk" });
 
   const navButtonClassName =
     "size-10 justify-center rounded-full border border-transparent px-0 text-muted-foreground transition-[background-color,color,border-color] hover:bg-card  hover:text-primary xl:h-10 xl:w-auto xl:px-4";

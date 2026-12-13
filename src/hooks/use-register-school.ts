@@ -1,11 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import * as z from "zod/v3";
 
-import { registerUser } from "@/rpc";
+import { useRegisterAccount } from "./use-auth-mutations";
 
 export const registerSchoolSchema = z
   .object({
@@ -38,8 +35,7 @@ export const registerSchoolSchema = z
 export type RegisterSchoolFormValues = z.infer<typeof registerSchoolSchema>;
 
 export function useRegisterSchool() {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const registration = useRegisterAccount();
   const {
     register,
     handleSubmit,
@@ -58,24 +54,14 @@ export function useRegisterSchool() {
   });
 
   const onSubmit = handleSubmit((data) => {
-    startTransition(async () => {
-      const result = await registerUser({
-        email: data.email,
-        password: data.kataSandi,
-        registrationCode: data.kodeRegistrasi || undefined,
-        role: "SCHOOL",
-        schoolAddress: data.alamatSekolah,
-        schoolName: data.namaSekolah,
-        username: data.username,
-      });
-
-      if (result.status === "error") {
-        toast.error(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      router.push(result.redirectTo);
+    registration.mutate({
+      email: data.email,
+      password: data.kataSandi,
+      registrationCode: data.kodeRegistrasi || undefined,
+      role: "SCHOOL",
+      schoolAddress: data.alamatSekolah,
+      schoolName: data.namaSekolah,
+      username: data.username,
     });
   });
 
@@ -83,6 +69,7 @@ export function useRegisterSchool() {
     register,
     onSubmit,
     errors,
-    isPending,
+    // Stay disabled while the redirect after success is underway.
+    isPending: registration.isPending || registration.isSuccess,
   };
 }

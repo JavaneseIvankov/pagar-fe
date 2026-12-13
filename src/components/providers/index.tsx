@@ -16,16 +16,42 @@ import { GlobalAlertDialog } from "@/hooks/use-alert-dialog";
 import GlobalDialog from "@/hooks/use-dialog";
 import { useMotionPreferences } from "@/hooks/use-motion-preferences";
 import {
+  getErrorMessage,
   handleClientApiError,
-  isAuthSessionExpiredError,
+  isPermanentRpcError,
 } from "@/lib/api/client-error-handling";
 import { MOTION_TRANSITIONS } from "@/lib/motion/tokens";
 
 const createQueryClient = () => {
-  let queryClient: QueryClient;
-  const queryStaleTimeMs = 30 * 1000;
-  const handleError = (error: unknown) => {
-    handleClientApiError(error, {
+  const queryClient: QueryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error) => {
+        handleAuthExpiry(error);
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        if (handleAuthExpiry(error) || mutation.meta?.errorToast === false) {
+          return;
+        }
+
+        toast.error(getErrorMessage(error));
+      },
+    }),
+    defaultOptions: {
+      queries: {
+        staleTime: 30 * 1000,
+        // Every refetch is a Server Action call, i.e. a billed serverless
+        // invocation plus a backend round trip. Don't refetch on tab focus.
+        refetchOnWindowFocus: false,
+        retry: (failureCount, error) =>
+          !isPermanentRpcError(error) && failureCount < 2,
+      },
+    },
+  });
+
+  function handleAuthExpiry(error: unknown) {
+    return handleClientApiError(error, {
       notify: (message) => {
         toast.error(message);
       },
@@ -33,26 +59,7 @@ const createQueryClient = () => {
         queryClient.clear();
       },
     });
-  };
-
-  queryClient = new QueryClient({
-    queryCache: new QueryCache({
-      onError: handleError,
-    }),
-    mutationCache: new MutationCache({
-      onError: handleError,
-    }),
-    defaultOptions: {
-      queries: {
-        staleTime: queryStaleTimeMs,
-        // Every refetch is a Server Action call, i.e. a billed serverless
-        // invocation plus a backend round trip. Don't refetch on tab focus.
-        refetchOnWindowFocus: false,
-        retry: (failureCount, error) =>
-          !isAuthSessionExpiredError(error) && failureCount < 2,
-      },
-    },
-  });
+  }
 
   return queryClient;
 };

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { UserFacingError } from "@/lib/api/user-facing-error";
+import { UserFacingError } from "@/lib/api/errors";
 import { isProduction } from "@/lib/env/server";
 import type { TAuthSession, TRole } from "@/types";
 import {

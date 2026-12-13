@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod/v3";
@@ -21,7 +21,6 @@ export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
 
 export function useResetPassword(token: string) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const {
     register,
     handleSubmit,
@@ -35,32 +34,25 @@ export function useResetPassword(token: string) {
     },
   });
 
-  const onSubmit = handleSubmit((data) => {
-    startTransition(async () => {
-      const result = await resetPassword({
-        token,
-        newPassword: data.newPassword,
-      });
-
-      if (result.status === "error") {
-        toast.error(result.message);
-        return;
-      }
-
+  const passwordUpdate = useMutation({
+    mutationFn: resetPassword,
+    onSuccess: (result) => {
       toast.success(result.message);
       reset();
+      router.push(result.redirectTo);
+      router.refresh();
+    },
+  });
 
-      if (result.redirectTo) {
-        router.push(result.redirectTo);
-        router.refresh();
-      }
-    });
+  const onSubmit = handleSubmit((data) => {
+    passwordUpdate.mutate({ token, newPassword: data.newPassword });
   });
 
   return {
     register,
     onSubmit,
     errors,
-    isPending,
+    // Stay disabled while the redirect after success is underway.
+    isPending: passwordUpdate.isPending || passwordUpdate.isSuccess,
   };
 }

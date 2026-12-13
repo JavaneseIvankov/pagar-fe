@@ -2,14 +2,14 @@
 
 PaGar is a modern web application built with **Next.js 16** and **React 19** serving as a food and nutrition reporting platform. The application promotes transparency in public nutrition programs and budget realization in Indonesia. 
 
-The frontend enforces a strict anti-corruption boundary through Zod DTO validation and domain mapping before feeding data into the application, guaranteeing resilience between the server API responses and the presentation layer, with schema-drift reporting.
+All backend calls go through server-side RPCs that map API responses into frontend domain models. Mapping is defensive (missing fields fall back to sensible defaults), and every RPC shares one error boundary: backend validation messages reach the user, while unexpected failures are reported to Sentry and shown as a generic message.
 
 ## 🚀 Tech Stack
 
 - **Framework:** Next.js 16 (App Router)
 - **UI Library:** React 19, shadcn/ui, Tailwind CSS v4
 - **State Management:** TanStack Query v5 (Server State), Zustand (Client State)
-- **Forms & Validation:** React Hook Form, Zod v4
+- **Forms & Validation:** React Hook Form, Zod (forms only)
 - **Tooling:** Biome (Linting & Formatting), pnpm
 
 ## 📦 Getting Started
@@ -110,17 +110,17 @@ Authentication interfaces with the real backend API, using server actions and se
 
 ## 🏗️ Architecture & Data Flow
 
-The application enforces a strict **Anti-Corruption Layer (ACL)** to separate frontend domain models from backend data transfer objects (DTOs):
+Backend responses never reach the UI directly. Each RPC maps them into frontend domain models:
 
 ```text
-Backend API -> RPC Layer Schema Validation (Zod) -> DTO to Domain Mapping -> TanStack Query -> Container -> Presentational Component
+Backend API -> RPC (fetch + defensive mapping + error boundary) -> TanStack Query -> Container -> Presentational Component
 ```
 
-- **RPC Layer (`src/rpc/`):** Network calls utilizing the custom API client (`server-api-client.ts`). Validates and maps payload boundaries.
+- **RPC Layer (`src/rpc/`):** Server actions built with `createServerRpc`, using the API client from `server-api-client.ts`. Import them from `@/rpc`, which unwraps their result envelope so callers get data or a `ServerRpcCallError`.
 - **Smart/Dumb Components:** 
   - `src/components/`: Pure, presentational UI components.
   - `src/containers/`: Smart components that handle orchestration, state, and data fetching.
-- **Contracts (`src/types/`):** Backend DTO schemas live in `src/types/` along with application domain models and mappers.
+- **Types (`src/types/`):** Backend response shapes (`api.ts`, plain TS types), domain models (`ui.ts`) and the mappers between them (`mappers.ts`).
 
 
 ## 🗂️ Project Structure
@@ -133,7 +133,7 @@ src/
 ├── hooks/        # Custom React hooks (TanStack Query, Zustand, etc.)
 ├── lib/          # Utilities, formatters, auth logic, and query keys
 ├── rpc/          # RPC layer for network calls, API client wrappers
-└── types/        # DTO schemas, domain models, and mappers
+└── types/        # API response types, domain models, and mappers
 ```
 
 ## 🗺️ Route Overview

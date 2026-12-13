@@ -16,7 +16,11 @@ export function RegisterSchoolForm() {
   const { register, onSubmit, errors, isPending } = useRegisterSchool();
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6 rounded-md p-4">
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      className="flex flex-col gap-6 rounded-md p-4"
+    >
       <FieldGroup>
         <Field data-invalid={!!errors.username}>
           <FieldLabel htmlFor="username">Username</FieldLabel>

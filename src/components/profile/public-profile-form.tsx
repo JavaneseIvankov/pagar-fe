@@ -78,7 +78,11 @@ export function PublicProfileForm({
         </Avatar>
       </div>
 
-      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+      <form
+        method="post"
+        onSubmit={handleSubmit(handleFormSubmit)}
+        className="space-y-6"
+      >
         <FieldGroup>
           <Field data-invalid={!!errors.username}>
             <FieldLabel htmlFor="username">Username</FieldLabel>

@@ -84,6 +84,7 @@ export function LoginForm({ notice = null, returnTo }: LoginFormProps) {
       ) : null}
 
       <form
+        method="post"
         onSubmit={handleSubmit(onSubmit)}
         className="flex flex-col gap-6 rounded-md p-4"
       >

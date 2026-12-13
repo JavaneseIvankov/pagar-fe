@@ -74,6 +74,7 @@ export function CreateReportForm({
 }: PublicCreateReportFormProps) {
   return (
     <form
+      method="post"
       onSubmit={handleSubmit(onSubmit)}
       className="mx-auto max-w-4xl space-y-8"
     >

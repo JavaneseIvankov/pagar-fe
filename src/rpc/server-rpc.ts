@@ -1,7 +1,7 @@
 import "server-only";
 
 import * as Sentry from "@sentry/nextjs";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod/v3";
 import {
   API_REQUEST_FAILED_MESSAGE,
@@ -12,7 +12,6 @@ import {
   parseWithMonitoring,
   UserFacingError,
 } from "@/lib/api";
-import { AUTH_SESSION_EXPIRED_PATH } from "@/lib/auth/redirects";
 import { createServerApiClient } from "./server-api-client";
 import type { ServerRpcError, ServerRpcResult } from "./server-rpc-result";
 
@@ -30,9 +29,7 @@ export interface ServerRpcContext {
 }
 
 export interface CreateServerRpcOptions {
-  onAuthExpired?: "redirect" | "throw";
   operation: string;
-  redirectTo?: string;
 }
 
 function reportUnexpectedRpcError(error: unknown, operation: string) {
@@ -84,7 +81,7 @@ function toServerRpcError(error: unknown, operation: string): ServerRpcError {
  * Builds a server RPC that never throws to its caller (except for Next.js
  * control flow such as `redirect()`), so error messages survive production
  * Server Action serialization. Call it through `@/rpc`, which unwraps the
- * result back into data or a thrown error.
+ * result back into data or a thrown error and handles expired sessions.
  */
 export function createServerRpc<TArgs extends unknown[], TResult>(
   options: CreateServerRpcOptions,
@@ -110,14 +107,6 @@ export function createServerRpc<TArgs extends unknown[], TResult>(
       // redirect(), notFound() and dynamic-rendering bailouts are control
       // flow for Next.js, not failures.
       unstable_rethrow(error);
-
-      if (
-        options.onAuthExpired === "redirect" &&
-        error instanceof ApiClientError &&
-        error.code === "auth_expired"
-      ) {
-        redirect(options.redirectTo ?? AUTH_SESSION_EXPIRED_PATH);
-      }
 
       return { ok: false, error: toServerRpcError(error, options.operation) };
     }

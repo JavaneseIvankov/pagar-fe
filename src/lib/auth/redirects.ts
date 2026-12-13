@@ -1,4 +1,6 @@
 export const LOGIN_RETURN_TO_PARAM = "returnTo";
+export const LOGIN_REASON_PARAM = "reason";
+export const LOGIN_REASON_SESSION_EXPIRED = "session-expired";
 export const AUTH_SESSION_EXPIRED_PATH = "/auth/session-expired";
 
 const INTERNAL_APP_ORIGIN = "http://pagar.local";

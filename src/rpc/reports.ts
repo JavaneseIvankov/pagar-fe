@@ -82,7 +82,6 @@ function createFallbackAuthor(values: {
 export const fetchSppgReports = createServerRpc(
   {
     operation: "fetchSppgReports",
-    onAuthExpired: "redirect",
   },
   async (
     { client },
@@ -134,7 +133,6 @@ export const fetchSppgReports = createServerRpc(
 export const fetchPublicReviews = createServerRpc(
   {
     operation: "fetchPublicReviews",
-    onAuthExpired: "redirect",
   },
   async (
     { client },
@@ -186,7 +184,6 @@ export const fetchPublicReviews = createServerRpc(
 export const fetchSppgReviews = createServerRpc(
   {
     operation: "fetchSppgReviews",
-    onAuthExpired: "redirect",
   },
   async (
     { client },
@@ -219,7 +216,6 @@ export const fetchSppgReviews = createServerRpc(
 export const fetchSppgReportDetail = createServerRpc(
   {
     operation: "fetchSppgReportDetail",
-    onAuthExpired: "redirect",
   },
   async ({ client }, id: string): Promise<TSppgReportDetail | null> => {
     try {

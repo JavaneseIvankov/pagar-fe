@@ -1,6 +1,9 @@
 "use client";
 
-import { LOGIN_RETURN_TO_PARAM } from "@/lib/auth/redirects";
+import {
+  AUTH_SESSION_EXPIRED_PATH,
+  LOGIN_RETURN_TO_PARAM,
+} from "@/lib/auth/redirects";
 import { AUTH_SESSION_EXPIRED_MESSAGE } from "./error-messages";
 
 let authExpiryRedirectInFlight = false;
@@ -30,11 +33,17 @@ export function handleClientApiError(
   options?.notify?.(AUTH_SESSION_EXPIRED_MESSAGE);
   options?.onAuthExpired?.();
 
+  // The session cookie is httpOnly, so only the server can clear it. Going
+  // straight to the login page would leave the stale cookie in place and the
+  // proxy would bounce the user back as if still signed in.
   const returnTo = `${window.location.pathname}${window.location.search}`;
-  const loginUrl = new URL("/auth/masuk", window.location.origin);
+  const sessionExpiredUrl = new URL(
+    AUTH_SESSION_EXPIRED_PATH,
+    window.location.origin,
+  );
 
-  loginUrl.searchParams.set(LOGIN_RETURN_TO_PARAM, returnTo);
-  window.location.assign(loginUrl.toString());
+  sessionExpiredUrl.searchParams.set(LOGIN_RETURN_TO_PARAM, returnTo);
+  window.location.assign(sessionExpiredUrl.toString());
 
   return true;
 }

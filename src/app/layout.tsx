@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/providers";
+import { SITE_URL } from "@/lib/site-url";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -29,7 +30,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://pagar-fe.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Pagar - Transparansi Nutrisi & Anggaran Makanan Sekolah",
     template: "%s | Pagar",
@@ -48,7 +49,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "id_ID",
-    url: "https://pagar-fe.vercel.app",
+    url: SITE_URL,
     siteName: "Pagar",
     title: "Pagar - Transparansi Nutrisi & Anggaran Makanan Sekolah",
     description:

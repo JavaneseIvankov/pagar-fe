@@ -35,14 +35,14 @@ const sidebarStructure = {
       title: "Dashboard",
       href: "/dashboard/sppg",
       icon: DashboardIcon,
-      prefetch: true,
+      prefetch: "auto",
       activeMatchers: ["/dashboard/sppg/laporan-publik"],
     },
     {
       title: "Manajemen Laporan",
       href: "/dashboard/sppg/manajemen-laporan",
       icon: ForkAndSpoonIcon,
-      prefetch: true,
+      prefetch: "auto",
       activeMatchers: [],
     },
 
@@ -58,7 +58,7 @@ const sidebarStructure = {
       title: "Profil",
       href: "/dashboard/sppg/profil",
       icon: PersonCircleIcon,
-      prefetch: true,
+      prefetch: "auto",
       activeMatchers: [],
     },
   ] satisfies readonly SidebarItem[],
@@ -68,7 +68,7 @@ const sidebarStructure = {
       title: "Dashboard",
       href: "/dashboard/admin",
       icon: DashboardIcon,
-      prefetch: true,
+      prefetch: "auto",
     },
 
     {
@@ -82,7 +82,7 @@ const sidebarStructure = {
       title: "Profil Pengguna",
       href: "/dashboard/admin/profil",
       icon: PersonCircleIcon,
-      prefetch: true,
+      prefetch: "auto",
     },
   ] satisfies readonly SidebarItem[],
 } as const;

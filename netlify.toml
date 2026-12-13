@@ -1,0 +1,15 @@
+# Netlify build settings. Next.js runtime support comes from Netlify's
+# OpenNext adapter, which is detected and installed automatically.
+#
+# Secrets and backend URLs are NOT set here. Configure them in
+# Project configuration > Environment variables:
+#   PAGAR_API_BASE_URL  (required, scopes: Builds + Functions)
+#   SENTRY_AUTH_TOKEN   (optional, scope: Builds; enables source map upload)
+
+[build]
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  PNPM_VERSION = "10.33.0"

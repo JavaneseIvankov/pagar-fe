@@ -45,6 +45,9 @@ const createQueryClient = () => {
     defaultOptions: {
       queries: {
         staleTime: queryStaleTimeMs,
+        // Every refetch is a Server Action call, i.e. a billed serverless
+        // invocation plus a backend round trip. Don't refetch on tab focus.
+        refetchOnWindowFocus: false,
         retry: (failureCount, error) =>
           !isAuthSessionExpiredError(error) && failureCount < 2,
       },

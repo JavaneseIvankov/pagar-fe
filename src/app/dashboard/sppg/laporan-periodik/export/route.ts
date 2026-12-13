@@ -1,71 +1,48 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { ZodError } from "zod/v3";
-import { ApiDownloadError, createSppgReportExportHelper } from "@/lib/api";
-import { getAuthToken } from "@/lib/auth/server";
-import { env } from "@/lib/env/server";
+import { ApiClientError } from "@/lib/api";
+import { getServerApiClient } from "@/rpc/server-api-client";
 
-function resolveExportFormat(
-  format: null | string,
-): "pdf" | "xlsx" | undefined {
-  if (format === "pdf" || format === "xlsx") {
-    return format;
-  }
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-  return undefined;
+function textResponse(message: string, status: number) {
+  return new NextResponse(message, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
 }
 
 export async function GET(request: NextRequest) {
-  const helper = createSppgReportExportHelper({
-    baseUrl: env.PAGAR_API_BASE_URL,
-    getAuthToken,
-  });
+  const params = request.nextUrl.searchParams;
+  const startDate = params.get("start_date") ?? "";
+  const endDate = params.get("end_date") ?? "";
+  const format = params.get("format") === "pdf" ? "pdf" : "xlsx";
+
+  if (!DATE_ONLY_PATTERN.test(startDate) || !DATE_ONLY_PATTERN.test(endDate)) {
+    return textResponse("Parameter unduhan laporan periodik tidak valid.", 400);
+  }
 
   try {
-    const result = await helper.downloadSppgReportExport({
-      query: {
-        start_date: request.nextUrl.searchParams.get("start_date") ?? "",
-        end_date: request.nextUrl.searchParams.get("end_date") ?? "",
-        format: resolveExportFormat(request.nextUrl.searchParams.get("format")),
-      },
+    const file = await getServerApiClient().download("/sppg/reports/export", {
+      query: { start_date: startDate, end_date: endDate, format },
     });
 
-    return new NextResponse(result.blob, {
+    return new NextResponse(file.blob, {
       headers: {
-        "content-type": result.contentType ?? "application/pdf",
-        ...(result.filename
+        "content-type": file.contentType ?? "application/octet-stream",
+        ...(file.filename
           ? {
-              "content-disposition": `attachment; filename="${result.filename}"`,
+              "content-disposition": `attachment; filename="${file.filename}"`,
             }
           : {}),
       },
     });
   } catch (error) {
-    if (error instanceof ApiDownloadError) {
-      return new NextResponse(error.message, {
-        status: error.status,
-        headers: {
-          "content-type": "text/plain; charset=utf-8",
-        },
-      });
+    if (error instanceof ApiClientError && error.status < 500) {
+      return textResponse(error.message, error.status);
     }
 
-    if (error instanceof ZodError) {
-      return new NextResponse(
-        "Parameter unduhan laporan periodik tidak valid.",
-        {
-          status: 400,
-          headers: {
-            "content-type": "text/plain; charset=utf-8",
-          },
-        },
-      );
-    }
+    console.error("[export] periodic report download failed", error);
 
-    return new NextResponse("Gagal mengunduh laporan periodik.", {
-      status: 500,
-      headers: {
-        "content-type": "text/plain; charset=utf-8",
-      },
-    });
+    return textResponse("Gagal mengunduh laporan periodik.", 500);
   }
 }

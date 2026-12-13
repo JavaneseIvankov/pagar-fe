@@ -1,8 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { logoutAction } from "@/lib/auth";
+import { useLogout } from "@/hooks/use-logout";
 import { SITE_URL } from "@/lib/site-url";
 import type { TAuthSession } from "@/types";
 
@@ -21,15 +19,7 @@ export function LandingPageClient({
 }: {
   session: TAuthSession | null;
 }) {
-  const router = useRouter();
-  const [, startTransition] = useTransition();
-
-  const handleLogout = () => {
-    startTransition(async () => {
-      await logoutAction();
-      router.refresh();
-    });
-  };
+  const { logout: handleLogout } = useLogout();
 
   return (
     <div className="min-h-screen overflow-x-clip bg-neutral-50 font-sans text-neutral-900 selection:bg-green-200 selection:text-green-900">

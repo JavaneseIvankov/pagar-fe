@@ -13,6 +13,7 @@ export const queryKeys = {
     detail: (id: string) => ["reports", "detail", id] as const,
   },
   publicReviews: {
+    all: () => ["public-reviews"] as const,
     list: (params: { limit: number; page: number; search?: string }) =>
       [
         "public-reviews",

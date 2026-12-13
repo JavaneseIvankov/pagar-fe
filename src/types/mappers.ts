@@ -1,29 +1,26 @@
-import type { z } from "zod/v3";
+// Backend → domain mappers. Responses are not validated at runtime, so every
+// mapper reads its input defensively: optional fields get a fallback, lists
+// default to empty, numbers and dates are coerced. A response that is broken
+// beyond that throws here and `createServerRpc` reports it as an unexpected
+// failure.
 import type {
-  getActiveAccountsSuccessResponseSchema,
-  getAdminDashboardReviewsSuccessResponseSchema,
-  getAdminDashboardSuccessResponseSchema,
-  getAdminProfileSuccessResponseSchema,
-  getDetailSppgReportSuccessResponseSchema,
-  getPendingAccountsSuccessResponseSchema,
-  getPublicDashboardReviewsSuccessResponseSchema,
-  getPublicDashboardSppgReportsSuccessResponseSchema,
-  getPublicProfileSuccessResponseSchema,
-  getPublicSppgListSuccessResponseSchema,
-  getSchoolDashboardReviewsSuccessResponseSchema,
-  getSchoolDashboardSppgReportsSuccessResponseSchema,
-  getSchoolProfileSuccessResponseSchema,
-  getSchoolSppgListSuccessResponseSchema,
-  getSppgDailyReportByIdSuccessResponseSchema,
-  getSppgDashboardSuccessResponseSchema,
-  getSppgPeriodicReportsSuccessResponseSchema,
-  getSppgProfileSuccessResponseSchema,
-  getSppgReviewsSuccessResponseSchema,
-  loginSuccessResponseSchema,
-  registerPublicSuccessResponseSchema,
-  registerSchoolSuccessResponseSchema,
-  registerSppgSuccessResponseSchema,
-} from "@/lib/api/dto";
+  ApiAdminDashboard,
+  ApiAdminProfile,
+  ApiDailyReport,
+  ApiDataResponse,
+  ApiLogin,
+  ApiManagedAccount,
+  ApiPeriodicReports,
+  ApiPublicProfile,
+  ApiRegisteredUser,
+  ApiReview,
+  ApiReviewStatus,
+  ApiSchoolProfile,
+  ApiSppgDashboard,
+  ApiSppgProfile,
+  ApiSppgReview,
+  ApiSppgSummary,
+} from "./api";
 import type {
   TAdminAccessDetail,
   TAdminActiveAccount,
@@ -32,11 +29,9 @@ import type {
   TAdminDashboard,
   TAdminPendingAccount,
   TAdminProfile,
-  TAdminStatistics,
-  TAdminVendorWarning,
   TAuthRegistrationResult,
   TAuthSession,
-  TBudget,
+  TNutritionalFacts,
   TPublicProfile,
   TPublicReview,
   TReviewSppgTarget,
@@ -47,420 +42,258 @@ import type {
   TSppgProfile,
   TSppgReport,
   TSppgReportDetail,
-  TSppgReportSummary,
   TSppgReview,
-  TSppgStatistics,
 } from "./ui";
-
-type PublicDashboardReviewItem =
-  | z.infer<
-      typeof getPublicDashboardReviewsSuccessResponseSchema
-    >["data"][number]
-  | z.infer<
-      typeof getSchoolDashboardReviewsSuccessResponseSchema
-    >["data"][number];
-type SppgReviewItem = z.infer<
-  typeof getSppgReviewsSuccessResponseSchema
->["data"][number];
-type SppgDashboardReviewItem =
-  SppgDashboardResponse["laporan_masyarakat"][number];
-type DashboardReviewMapperInput =
-  | PublicDashboardReviewItem
-  | (SppgDashboardReviewItem & {
-      author_name: string;
-      display_author: string;
-      locationName: string;
-      sppg?: { sppg_name: string } | null;
-    });
-
-type PublicDashboardReportItem =
-  | z.infer<
-      typeof getPublicDashboardSppgReportsSuccessResponseSchema
-    >["data"][number]
-  | z.infer<
-      typeof getSchoolDashboardSppgReportsSuccessResponseSchema
-    >["data"][number];
-
-type SppgDailyReportDetailItem =
-  | z.infer<typeof getSppgDailyReportByIdSuccessResponseSchema>["data"]
-  | z.infer<typeof getDetailSppgReportSuccessResponseSchema>["data"];
-type SppgDashboardResponse = z.infer<
-  typeof getSppgDashboardSuccessResponseSchema
->["data"];
-type AdminDashboardResponse = z.infer<
-  typeof getAdminDashboardSuccessResponseSchema
->["data"];
-type AdminDashboardReviewItem = z.infer<
-  typeof getAdminDashboardReviewsSuccessResponseSchema
->["data"][number];
-type AdminProfileResponse = z.infer<
-  typeof getAdminProfileSuccessResponseSchema
->["data"];
-type ActiveAccountsResponse = z.infer<
-  typeof getActiveAccountsSuccessResponseSchema
->["data"][number];
-type LoginResponse = z.infer<typeof loginSuccessResponseSchema>["data"];
-type PendingAccountsResponse = z.infer<
-  typeof getPendingAccountsSuccessResponseSchema
->["data"][number];
-type ReviewSppgTargetResponse =
-  | z.infer<typeof getPublicSppgListSuccessResponseSchema>["data"][number]
-  | z.infer<typeof getSchoolSppgListSuccessResponseSchema>["data"][number];
-type PublicProfileResponse = z.infer<
-  typeof getPublicProfileSuccessResponseSchema
->["data"];
-type PeriodicReportsResponse = z.infer<
-  typeof getSppgPeriodicReportsSuccessResponseSchema
->["data"];
-type SchoolProfileResponse = z.infer<
-  typeof getSchoolProfileSuccessResponseSchema
->["data"];
-type SppgProfileResponse = z.infer<
-  typeof getSppgProfileSuccessResponseSchema
->["data"];
-type RegisterResponse =
-  | z.infer<typeof registerPublicSuccessResponseSchema>
-  | z.infer<typeof registerSchoolSuccessResponseSchema>
-  | z.infer<typeof registerSppgSuccessResponseSchema>;
-type DashboardRecentReportItem =
-  SppgDashboardResponse["riwayat_laporan"][number];
 
 const DEFAULT_ATTACHMENT_URL = "https://placehold.co/1200x800?text=No+Image";
 const DEFAULT_VENDOR_ADDRESS = "Alamat vendor belum tersedia";
+const DEFAULT_MEAL_TIME = "Makan Siang";
 const DEFAULT_ADMIN_ACCESS_DETAILS: TAdminAccessDetail[] = [
-  {
-    id: "manage-sppg",
-    label: "Mengelola Vendor SPPG",
-  },
-  {
-    id: "manage-accounts",
-    label: "Mengelola Akun",
-  },
-  {
-    id: "monitor-data",
-    label: "Memantau Data",
-  },
+  { id: "manage-sppg", label: "Mengelola Vendor SPPG" },
+  { id: "manage-accounts", label: "Mengelola Akun" },
+  { id: "monitor-data", label: "Memantau Data" },
 ];
 
-function mapReviewStatusToAdminComplaintStatus(
-  status: "MENUNGGU" | "INVESTIGASI" | "SELESAI",
-): TAdminComplaintStatus {
-  switch (status) {
-    case "MENUNGGU":
-      return "PENDING";
-    case "INVESTIGASI":
-      return "INVESTIGATING";
-    case "SELESAI":
-      return "RESOLVED";
-  }
+function toNumber(value: unknown, fallback = 0) {
+  const number = typeof value === "number" ? value : Number(value);
+
+  return Number.isFinite(number) ? number : fallback;
 }
 
-function createNutritionalFacts(values: {
-  energy: number | null | undefined;
-  protein: number | null | undefined;
-  carbohydrate: number | null | undefined;
-  fat: number | null | undefined;
-}) {
+/** Invalid or missing dates fall back to now, since formatting an invalid
+ * `Date` throws during render. */
+function toDate(value: unknown) {
+  const date = new Date(typeof value === "string" ? value : Number.NaN);
+
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+function toList<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function firstAttachmentUrl(
+  attachments: Array<{ file_url: string }> | undefined,
+  fallback = DEFAULT_ATTACHMENT_URL,
+) {
+  return toList(attachments)[0]?.file_url || fallback;
+}
+
+function sumPrices(budgets: ApiDailyReport["budgets"]) {
+  return toList(budgets).reduce(
+    (sum, item) => sum + toNumber(item.item_price),
+    0,
+  );
+}
+
+function createNutritionalFacts(dto: ApiDailyReport): TNutritionalFacts {
   return {
-    calories: {
-      inKcal: values.energy ?? 0,
-      inDciPercent: 0,
-    },
-    proteinGrams: {
-      inGrams: values.protein ?? 0,
-      inDciPercent: 0,
-    },
-    carbGrams: {
-      inGrams: values.carbohydrate ?? 0,
-      inDciPercent: 0,
-    },
-    fatGrams: {
-      inGrams: values.fat ?? 0,
-      inDciPercent: 0,
-    },
+    calories: { inKcal: toNumber(dto.energy), inDciPercent: 0 },
+    proteinGrams: { inGrams: toNumber(dto.protein), inDciPercent: 0 },
+    carbGrams: { inGrams: toNumber(dto.carbohydrate), inDciPercent: 0 },
+    fatGrams: { inGrams: toNumber(dto.fat), inDciPercent: 0 },
   };
 }
 
-function createSppgAuthor(values: {
-  id: number | string;
-  username?: string;
-  name: string;
-  address?: string | null;
-}): TSppg {
-  const id = String(values.id);
+function createSppgAuthor(dto: ApiDailyReport): TSppg {
+  const id = String(dto.id_sppg);
+  const name = dto.sppg?.sppg_name ?? "SPPG";
 
   return {
     id,
     role: "SPPG",
-    username: values.username ?? values.name.toLowerCase().replace(/\s+/g, "-"),
+    username: name.toLowerCase().replace(/\s+/g, "-"),
     sppgId: id,
-    sppgName: values.name,
-    address: values.address ?? DEFAULT_VENDOR_ADDRESS,
+    sppgName: name,
+    address: dto.sppg?.sppg_address ?? DEFAULT_VENDOR_ADDRESS,
   };
 }
 
-function createReviewTarget(values: {
-  id: null | number | string;
-  name?: string | null;
-  username?: string;
-}) {
-  const id = values.id === null ? "" : String(values.id);
-
-  return {
-    id,
-    username: values.username ?? values.name ?? "sppg",
-    sppgId: id,
-    sppgName: values.name ?? "SPPG",
-  };
+function mapReviewStatusToAdminComplaintStatus(
+  status: ApiReviewStatus,
+): TAdminComplaintStatus {
+  switch (status) {
+    case "INVESTIGASI":
+      return "INVESTIGATING";
+    case "SELESAI":
+      return "RESOLVED";
+    default:
+      return "PENDING";
+  }
 }
 
-function hasSppgName(
-  dto: DashboardReviewMapperInput,
-): dto is DashboardReviewMapperInput & { sppg: { sppg_name: string } | null } {
-  return "sppg" in dto;
+export function mapAdminComplaintStatusToReviewStatus(
+  status: TAdminComplaintStatus,
+): ApiReviewStatus {
+  switch (status) {
+    case "INVESTIGATING":
+      return "INVESTIGASI";
+    case "RESOLVED":
+      return "SELESAI";
+    default:
+      return "MENUNGGU";
+  }
 }
 
-function hasBudgets(
-  dto: SppgDailyReportDetailItem,
-): dto is SppgDailyReportDetailItem & {
-  budgets: Array<{
-    id_budget: number | string;
-    item_name: string;
-    item_price: number | string;
-  }>;
-} {
-  return "budgets" in dto;
-}
-
-function hasAttachmentMetadata(
-  attachment: SppgDailyReportDetailItem["attachments"][number],
-): attachment is SppgDailyReportDetailItem["attachments"][number] & {
-  entity_type: string;
-  file_category: null | string;
-  id_attachment: number | string;
-} {
-  return (
-    "id_attachment" in attachment &&
-    "entity_type" in attachment &&
-    "file_category" in attachment
-  );
-}
-
-const getReporterName = (dto: DashboardReviewMapperInput): string => {
-  if (dto.is_anonymous) return "Anonim";
-  if (dto.school) return dto.school.school_name;
-  return "Anonim";
-};
-
-export function mapPublicDashboardReviewDtoToDomain(
-  dto: DashboardReviewMapperInput,
-): TPublicReview {
-  const imageUrl = dto.attachments?.[0]?.file_url ?? DEFAULT_ATTACHMENT_URL;
-  const sppgName = hasSppgName(dto) ? dto.sppg?.sppg_name : undefined;
+export function mapPublicReviewDtoToDomain(dto: ApiReview): TPublicReview {
+  const sppgId = String(dto.id_sppg ?? "");
+  const sppgName = dto.sppg?.sppg_name;
+  const reporterName =
+    !dto.is_anonymous && dto.school ? dto.school.school_name : "Anonim";
 
   return {
     id: String(dto.id_review),
     title: dto.title ?? "Laporan Masyarakat",
-    imageUrl,
-    postedAt: new Date(dto.createdAt ?? new Date().toISOString()),
-    ratingScore: dto.rating_score ?? 0,
-    reporterName: getReporterName(dto),
-    forSppg: createReviewTarget({
-      id: dto.id_sppg,
-      name: sppgName,
-    }),
+    imageUrl: firstAttachmentUrl(dto.attachments),
+    postedAt: toDate(dto.createdAt),
+    ratingScore: toNumber(dto.rating_score),
+    reporterName,
+    forSppg: {
+      id: sppgId,
+      username: sppgName ?? "sppg",
+      sppgId,
+      sppgName: sppgName ?? "SPPG",
+    },
     content: dto.description ?? "",
   };
 }
 
-export function mapSppgReviewDtoToDomain(dto: SppgReviewItem): TSppgReview {
+export function mapSppgReviewDtoToDomain(dto: ApiSppgReview): TSppgReview {
   return {
     id: String(dto.id_review),
     title: dto.title ?? "Laporan Masyarakat",
-    imageUrl: dto.attachments?.[0]?.file_url ?? DEFAULT_ATTACHMENT_URL,
-    postedAt: new Date(dto.createdAt ?? new Date().toISOString()),
-    ratingScore: dto.rating_score ? Number(dto.rating_score) : 0,
-    reporterName: dto.pelapor,
+    imageUrl: firstAttachmentUrl(dto.attachments),
+    postedAt: toDate(dto.createdAt),
+    ratingScore: toNumber(dto.rating_score),
+    reporterName: dto.pelapor ?? "Anonim",
     content: dto.description ?? "",
   };
 }
 
-export function mapAdminDashboardReviewDtoToDomain(
-  dto: AdminDashboardReviewItem,
-): TAdminComplaint {
+export function mapAdminComplaintDtoToDomain(dto: ApiReview): TAdminComplaint {
   return {
     id: String(dto.id_review),
     authorName: dto.user?.username ?? "Anonim",
     description: dto.description ?? "Tidak ada detail keluhan.",
     title: dto.title ?? "Keluhan",
-    vendorName: dto.id_sppg ? `SPPG ${dto.id_sppg}` : "Vendor",
-    imageUrl: dto.attachments[0]?.file_url ?? "",
+    vendorName:
+      dto.sppg?.sppg_name ?? (dto.id_sppg ? `SPPG ${dto.id_sppg}` : "Vendor"),
+    imageUrl: firstAttachmentUrl(dto.attachments, ""),
     status: mapReviewStatusToAdminComplaintStatus(dto.status_review),
   };
 }
 
 export function mapReviewSppgTargetDtoToDomain(
-  dto: ReviewSppgTargetResponse,
+  dto: ApiSppgSummary,
 ): TReviewSppgTarget {
   return {
-    id: dto.id_sppg,
+    id: String(dto.id_sppg),
     name: dto.sppg_name,
     address: dto.sppg_address ?? DEFAULT_VENDOR_ADDRESS,
   };
 }
 
-export function mapPublicDashboardSppgReportDtoToDomain(
-  dto: PublicDashboardReportItem,
-): TSppgReport {
+export function mapSppgReportDtoToDomain(dto: ApiDailyReport): TSppgReport {
   return {
     id: String(dto.id_daily_report),
     title: dto.menu_name,
-    author: createSppgAuthor({
-      id: dto.id_sppg,
-      name: dto.sppg.sppg_name,
-      address: dto.sppg.sppg_address,
-    }),
-    mealTime: dto.meal_time ?? "Makan Siang",
-    imageUrl: dto.attachments?.[0]?.file_url ?? DEFAULT_ATTACHMENT_URL,
-    postedAt: new Date(dto.date_report),
-    nutritionalFacts: createNutritionalFacts({
-      energy: dto.energy,
-      protein: dto.protein,
-      carbohydrate: dto.carbohydrate,
-      fat: dto.fat,
-    }),
+    author: createSppgAuthor(dto),
+    mealTime: dto.meal_time ?? DEFAULT_MEAL_TIME,
+    imageUrl: firstAttachmentUrl(dto.attachments),
+    postedAt: toDate(dto.date_report),
+    nutritionalFacts: createNutritionalFacts(dto),
     content: dto.menu_description ?? "",
     status: "SUBMITTED",
   };
 }
 
-export function mapSppgDailyReportDetailDtoToDomain(
-  dto: SppgDailyReportDetailItem,
+export function mapSppgReportDetailDtoToDomain(
+  dto: ApiDailyReport,
+  relatedReports: TSppgReport[],
 ): TSppgReportDetail {
-  const budgets = hasBudgets(dto) ? dto.budgets : [];
+  const id = String(dto.id_daily_report);
 
-  const report: TSppgReport = {
-    id: String(dto.id_daily_report),
-    title: dto.menu_name,
-    author: createSppgAuthor({
-      id: dto.id_sppg,
-      name: "SPPG",
-    }),
-    mealTime: dto.meal_time ?? "Makan Siang",
-    imageUrl: dto.attachments?.[0]?.file_url ?? DEFAULT_ATTACHMENT_URL,
-    postedAt: new Date(dto.date_report),
-    nutritionalFacts: createNutritionalFacts({
-      energy: dto.energy,
-      protein: dto.protein,
-      carbohydrate: dto.carbohydrate,
-      fat: dto.fat,
-    }),
-    content: dto.menu_description ?? "",
-    status: "SUBMITTED",
-  };
-
-  const budget: TBudget = {
-    id: String(dto.id_daily_report),
-    items: budgets.map((item) => ({
-      id: String(item.id_budget),
-      name: item.item_name,
-      price: Number(item.item_price),
-    })),
-    totalPrice: budgets.reduce((sum, item) => sum + Number(item.item_price), 0),
-    attachments:
-      dto.attachments?.map((attachment) => ({
-        id: hasAttachmentMetadata(attachment)
-          ? String(attachment.id_attachment)
-          : attachment.file_url,
-        label: hasAttachmentMetadata(attachment)
-          ? (attachment.file_category ?? attachment.entity_type)
-          : "Lampiran",
+  return {
+    ...mapSppgReportDtoToDomain(dto),
+    budget: {
+      id,
+      items: toList(dto.budgets).map((item) => ({
+        id: String(item.id_budget),
+        name: item.item_name,
+        price: toNumber(item.item_price),
+      })),
+      totalPrice: sumPrices(dto.budgets),
+      attachments: toList(dto.attachments).map((attachment, index) => ({
+        id: `${id}-${index + 1}`,
+        label: `Lampiran ${index + 1}`,
         url: attachment.file_url,
         mimeType: attachment.file_type ?? "application/octet-stream",
-      })) ?? [],
-  };
-
-  return {
-    ...report,
-    budget,
-    relatedReports: [],
-  };
-}
-
-function mapDashboardRecentReportDtoToDomain(
-  dto: DashboardRecentReportItem,
-): TSppgReportSummary {
-  return {
-    id: String(dto.id_daily_report),
-    title: dto.menu_name,
-    postedAt: new Date(dto.date_report),
-    status: "SUBMITTED",
+      })),
+    },
+    relatedReports,
   };
 }
 
 export function mapSppgDashboardDtoToDomain(
-  dto: SppgDashboardResponse,
+  dto: ApiSppgDashboard,
 ): TSppgDashboard {
-  const statistics: TSppgStatistics = {
-    isDailyReportSubmitted: dto.widgets.status_hari_ini === "SELESAI",
-    weeklyCalories: {
-      average: dto.widgets.rata_rata_kalori,
-      percentFromLastWeek: 0,
-    },
-    budget: {
-      monthly: {
-        remaining: dto.widgets.sisa_anggaran ?? 0,
-        status: (dto.widgets.sisa_anggaran ?? 0) > 0 ? "SAFE" : "RISKY",
-      },
-    },
-    publicReviews: {
-      total: dto.widgets.total_laporan_masyarakat,
-    },
-  };
+  const widgets = dto.widgets ?? {};
+  const remainingBudget = toNumber(widgets.sisa_anggaran);
 
   return {
     sppgName: dto.sppg_name,
-    statistics,
-    recentReports: dto.riwayat_laporan.map(mapDashboardRecentReportDtoToDomain),
-    publicReviews: dto.laporan_masyarakat.map((review) => {
-      return mapPublicDashboardReviewDtoToDomain({
-        ...review,
-        author_name: review.school?.school_name ?? "Anonim",
-        display_author: review.school?.school_name ?? "Anonim",
-        locationName: review.school?.school_name ?? "Sekolah",
-      });
-    }),
+    statistics: {
+      isDailyReportSubmitted: widgets.status_hari_ini === "SELESAI",
+      weeklyCalories: {
+        average: toNumber(widgets.rata_rata_kalori),
+        percentFromLastWeek: 0,
+      },
+      budget: {
+        monthly: {
+          remaining: remainingBudget,
+          status: remainingBudget > 0 ? "SAFE" : "RISKY",
+        },
+      },
+      publicReviews: {
+        total: toNumber(widgets.total_laporan_masyarakat),
+      },
+    },
+    recentReports: toList(dto.riwayat_laporan).map((report) => ({
+      id: String(report.id_daily_report),
+      title: report.menu_name,
+      postedAt: toDate(report.date_report),
+      status: "SUBMITTED",
+    })),
+    publicReviews: toList(dto.laporan_masyarakat).map(
+      mapPublicReviewDtoToDomain,
+    ),
   };
 }
 
-export function mapSppgProfileDtoToDomain(
-  dto: SppgProfileResponse,
-): TSppgProfile {
+export function mapSppgProfileDtoToDomain(dto: ApiSppgProfile): TSppgProfile {
   const address = dto.sppg_address ?? DEFAULT_VENDOR_ADDRESS;
 
   return {
     id: dto.id_user,
     role: "SPPG",
-    username: dto.user.username,
+    username: dto.user?.username ?? "",
     sppgId: dto.id_sppg,
     sppgName: dto.sppg_name,
     address,
     description: "Deskripsi profil belum tersedia.",
-    email: dto.user.email,
+    email: dto.user?.email ?? "",
     location: address,
-    registrationCode: dto.user.bgn_code ?? "-",
-    accountStatus: dto.user.account_status,
+    registrationCode: dto.user?.bgn_code ?? "-",
+    accountStatus: dto.user?.account_status ?? "PENDING",
   };
 }
 
 export function mapPublicProfileDtoToDomain(
-  dto: PublicProfileResponse,
-  options: {
-    userId: string;
-  },
+  dto: ApiPublicProfile,
+  userId: string,
 ): TPublicProfile {
   return {
-    id: options.userId,
+    id: userId,
     role: "PUBLIC",
     username: dto.username,
     displayName: dto.username,
@@ -469,13 +302,11 @@ export function mapPublicProfileDtoToDomain(
 }
 
 export function mapAdminProfileDtoToDomain(
-  dto: AdminProfileResponse,
-  options: {
-    userId: string;
-  },
+  dto: ApiAdminProfile,
+  userId: string,
 ): TAdminProfile {
   return {
-    id: options.userId,
+    id: userId,
     role: "ADMIN",
     username: dto.username,
     name: dto.name ?? dto.username,
@@ -484,54 +315,47 @@ export function mapAdminProfileDtoToDomain(
   };
 }
 
-// FIXME: fixate, this email fallback based on username is hacky
-
+// FIXME: the school profile endpoint does not return the email, so it falls
+// back to one derived from the username.
 export function mapSchoolProfileDtoToDomain(
-  dto: SchoolProfileResponse,
-  options: {
-    email?: string;
-    username: string;
-  },
+  dto: ApiSchoolProfile,
+  username: string,
 ): TSchoolProfile {
   return {
     id: dto.id_user,
     role: "SCHOOL",
-    username: options.username,
+    username,
     schoolId: dto.id_school,
     schoolName: dto.school_name,
     address: dto.school_address ?? "",
     displayName: dto.school_name,
-    email: options.email ?? `${options.username}@pagar.app`,
+    email: `${username}@pagar.app`,
   };
 }
 
 export function mapActiveAccountDtoToDomain(
-  dto: ActiveAccountsResponse,
+  dto: ApiManagedAccount,
 ): TAdminActiveAccount {
   return {
     id: dto.id_user,
     email: dto.email,
     username: dto.username,
     role: dto.role,
-    createdAt: new Date(dto.createdAt),
+    createdAt: toDate(dto.createdAt),
   };
 }
 
 export function mapPendingAccountDtoToDomain(
-  dto: PendingAccountsResponse,
+  dto: ApiManagedAccount,
 ): TAdminPendingAccount {
   return {
-    id: dto.id_user,
-    email: dto.email,
-    username: dto.username,
-    role: dto.role,
-    createdAt: new Date(dto.createdAt),
+    ...mapActiveAccountDtoToDomain(dto),
     registrationCode: dto.registration_code ?? null,
     bgnCode: dto.bgn_code ?? null,
   };
 }
 
-export function mapLoginDtoToDomain(dto: LoginResponse): TAuthSession {
+export function mapLoginDtoToDomain(dto: ApiLogin): TAuthSession {
   return {
     token: dto.token,
     user: {
@@ -543,10 +367,10 @@ export function mapLoginDtoToDomain(dto: LoginResponse): TAuthSession {
 }
 
 export function mapRegisterDtoToDomain(
-  dto: RegisterResponse,
+  dto: ApiDataResponse<ApiRegisteredUser>,
 ): TAuthRegistrationResult {
   return {
-    message: dto.message,
+    message: dto.message ?? "Pendaftaran berhasil.",
     user: {
       id: dto.data.id_user,
       role: dto.data.role,
@@ -556,99 +380,69 @@ export function mapRegisterDtoToDomain(
 }
 
 export function mapAdminDashboardDtoToDomain(
-  dto: AdminDashboardResponse,
+  dto: ApiAdminDashboard,
 ): TAdminDashboard {
-  const warnings: TAdminVendorWarning[] = dto.vendor_warnings.map(
-    (warning, index) => ({
-      id: String(index + 1),
-      name: warning.nama_vendor,
-      rating: warning.rating,
-      reportsCount: warning.jumlah_laporan,
-    }),
+  const statistics = dto.statistics ?? {};
+  const warnings = toList(dto.vendor_warnings).map((warning, index) => ({
+    id: String(index + 1),
+    name: warning.nama_vendor,
+    rating: toNumber(warning.rating),
+    reportsCount: toNumber(warning.jumlah_laporan),
+  }));
+  const complaints = toList(dto.recent_complaints).map(
+    mapAdminComplaintDtoToDomain,
   );
-
-  const complaints: TAdminComplaint[] = dto.recent_complaints.map(
-    (complaint) => ({
-      id: String(complaint.id_review),
-      authorName: complaint.user?.username ?? "Anonim",
-      description: complaint.description ?? "Tidak ada detail keluhan.",
-      title: complaint.title ?? "Keluhan",
-      vendorName: complaint.id_sppg ? `SPPG ${complaint.id_sppg}` : "Vendor",
-      imageUrl: "",
-      status: mapReviewStatusToAdminComplaintStatus(complaint.status_review),
-    }),
-  );
-
-  const statistics: TAdminStatistics = {
-    reports: {
-      total: dto.statistics.totalReports,
-    },
-    sppg: {
-      total: dto.statistics.totalSppg,
-    },
-    school: {
-      total: dto.statistics.totalSchool,
-    },
-    public: {
-      total: dto.statistics.totalPublic,
-    },
-    reviews: {
-      school: 0,
-      public: complaints.length,
-      total: complaints.length,
-    },
-    sppgWarnings: {
-      total: warnings.length,
-      sppgs: warnings,
-    },
-  };
 
   return {
-    statistics,
+    statistics: {
+      reports: { total: toNumber(statistics.totalReports) },
+      sppg: { total: toNumber(statistics.totalSppg) },
+      school: { total: toNumber(statistics.totalSchool) },
+      public: { total: toNumber(statistics.totalPublic) },
+      reviews: {
+        school: 0,
+        public: complaints.length,
+        total: complaints.length,
+      },
+      sppgWarnings: {
+        total: warnings.length,
+        sppgs: warnings,
+      },
+    },
     complaints,
     warnings,
   };
 }
 
+/** Groups the reports of a period by month. */
 export function mapPeriodicReportsDtoToDomain(
-  dto: PeriodicReportsResponse,
+  dto: ApiPeriodicReports,
 ): TSppgPeriodicReport[] {
   const buckets = new Map<string, TSppgPeriodicReport>();
+  const monthFormatter = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  });
 
-  for (const report of dto.reports) {
-    const date = new Date(report.date_report);
+  for (const report of toList(dto.reports)) {
+    const date = toDate(report.date_report);
     const monthIndex = date.getMonth();
-    const year = date.getFullYear();
-    const key = `${year}-${monthIndex}`;
+    const key = `${date.getFullYear()}-${monthIndex}`;
+    const bucket = buckets.get(key) ?? {
+      id: key,
+      periode: monthFormatter.format(date),
+      monthIndex,
+      status: "VERIFIED",
+      totalMeal: 0,
+      totalBudget: 0,
+    };
 
-    if (!buckets.has(key)) {
-      const periode = new Intl.DateTimeFormat("id-ID", {
-        month: "long",
-        year: "numeric",
-      }).format(date);
-      buckets.set(key, {
-        id: key,
-        periode,
-        monthIndex,
-        status: "VERIFIED",
-        totalMeal: 0,
-        totalBudget: 0,
-      });
-    }
-
-    const current = buckets.get(key);
-
-    if (!current) {
-      continue;
-    }
-
-    current.totalMeal += report.total_portion ?? 0;
-    current.totalBudget +=
-      report.budgets?.reduce((sum, item) => sum + Number(item.item_price), 0) ??
-      0;
+    bucket.totalMeal += toNumber(report.total_portion);
+    bucket.totalBudget += sumPrices(report.budgets);
+    buckets.set(key, bucket);
   }
 
-  return Array.from(buckets.values()).sort((left, right) => {
-    return left.monthIndex - right.monthIndex;
-  });
+  return Array.from(buckets.values()).sort(
+    (left, right) => left.monthIndex - right.monthIndex,
+  );
 }

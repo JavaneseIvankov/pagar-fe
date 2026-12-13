@@ -1,13 +1,6 @@
 import { redirect } from "next/navigation";
+import { ServerRpcCallError, type ServerRpcError } from "@/lib/api/errors";
 import { AUTH_SESSION_EXPIRED_PATH } from "@/lib/auth/redirects";
-
-export type ServerRpcErrorCode = "auth_expired" | "request_failed";
-
-export interface ServerRpcError {
-  code: ServerRpcErrorCode;
-  message: string;
-  status?: number;
-}
 
 /**
  * What a server RPC returns. Failures travel as data because Next.js replaces
@@ -16,29 +9,6 @@ export interface ServerRpcError {
 export type ServerRpcResult<TResult> =
   | { ok: true; data: TResult }
   | { ok: false; error: ServerRpcError };
-
-/** A failed server RPC, rebuilt on the caller's side with its real message. */
-export class ServerRpcCallError extends Error {
-  readonly code: ServerRpcErrorCode;
-  readonly status?: number;
-
-  constructor(error: ServerRpcError) {
-    super(error.message);
-    this.name = "ServerRpcCallError";
-    this.code = error.code;
-    this.status = error.status;
-  }
-}
-
-export function unwrapServerRpcResult<TResult>(
-  result: ServerRpcResult<TResult>,
-): TResult {
-  if (result.ok) {
-    return result.data;
-  }
-
-  throw new ServerRpcCallError(result.error);
-}
 
 /**
  * Wraps a server RPC so callers get its data, or a thrown
@@ -57,14 +27,14 @@ export function withUnwrappedResult<TArgs extends unknown[], TResult>(
   return async (...args: TArgs): Promise<TResult> => {
     const result = await rpc(...args);
 
-    if (
-      !result.ok &&
-      result.error.code === "auth_expired" &&
-      typeof window === "undefined"
-    ) {
+    if (result.ok) {
+      return result.data;
+    }
+
+    if (result.error.code === "auth_expired" && typeof window === "undefined") {
       redirect(AUTH_SESSION_EXPIRED_PATH);
     }
 
-    return unwrapServerRpcResult(result);
+    throw new ServerRpcCallError(result.error);
   };
 }

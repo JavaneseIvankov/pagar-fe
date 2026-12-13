@@ -61,12 +61,5 @@ export function useUpdateAdminComplaintStatus() {
       ]);
       toast.success(data.message);
     },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Gagal memperbarui status keluhan.",
-      );
-    },
   });
 }

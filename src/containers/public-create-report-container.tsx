@@ -13,7 +13,6 @@ import {
   useCurrentReviewSubmissionContext,
   useSubmitCurrentRoleReview,
 } from "@/hooks/use-review-submission";
-import { handleClientApiError } from "@/lib/api/client-error-handling";
 
 const formSchema = z.object({
   photo: z
@@ -127,15 +126,6 @@ export function PublicCreateReportContainer({
           photo: undefined,
         });
         toast.success(result.message);
-      },
-      onError: (error) => {
-        if (handleClientApiError(error)) {
-          return;
-        }
-
-        toast.error(
-          error instanceof Error ? error.message : "Gagal mengirim laporan.",
-        );
       },
     });
   };

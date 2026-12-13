@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { type DefaultValues, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod/v3";
+import { UserFacingError } from "@/lib/api/errors";
 import { createIndexedDbDraftStorage } from "@/lib/form-draft/indexeddb-draft-storage";
 import type { PersistedDraftEnvelope } from "@/lib/form-draft/types";
 import {
@@ -170,7 +171,7 @@ export function usePersistedSppgCreateReportForm() {
       );
 
       if (totalAttachmentBytes > MAX_UPLOAD_REQUEST_BYTES) {
-        throw new Error(
+        throw new UserFacingError(
           "Total ukuran lampiran terlalu besar (maksimal 4MB). Gunakan foto dengan resolusi lebih kecil.",
         );
       }
@@ -207,13 +208,6 @@ export function usePersistedSppgCreateReportForm() {
         await clearDraft();
         reset(createReportFormDefaultValues());
         toast.success(result.message);
-      },
-      onError: (error) => {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Gagal mengirim laporan harian.",
-        );
       },
     });
   }

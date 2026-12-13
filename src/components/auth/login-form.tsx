@@ -2,10 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import * as z from "zod/v3";
 import { InfoCircleIcon } from "@/components/exported-icons";
 import { Button } from "@/components/ui/button";
@@ -17,7 +14,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { loginUser } from "@/rpc";
+import { useLogin } from "@/hooks/use-auth-mutations";
 
 const loginSchema = z.object({
   username: z.string().min(1, "Username is required"),
@@ -49,8 +46,9 @@ export interface LoginFormProps {
 
 export function LoginForm({ notice = null, returnTo }: LoginFormProps) {
   const noticeCopy = notice ? LOGIN_NOTICE_COPY[notice] : null;
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const login = useLogin();
+  // Stay disabled while the redirect after a successful login is underway.
+  const isPending = login.isPending || login.isSuccess;
   const {
     register,
     handleSubmit,
@@ -64,21 +62,7 @@ export function LoginForm({ notice = null, returnTo }: LoginFormProps) {
   });
 
   const onSubmit = (data: LoginFormValues) => {
-    startTransition(async () => {
-      const result = await loginUser({
-        ...data,
-        returnTo: returnTo ?? undefined,
-      });
-
-      if (result.status === "error") {
-        toast.error(result.message);
-        return;
-      }
-
-      toast.success(result.message);
-      router.push(result.redirectTo);
-      router.refresh();
-    });
+    login.mutate({ ...data, returnTo: returnTo ?? undefined });
   };
 
   return (

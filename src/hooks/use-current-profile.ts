@@ -48,13 +48,6 @@ export function useUpdateCurrentSchoolProfile() {
       });
       toast.success("Profil sekolah berhasil diperbarui!");
     },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Gagal memperbarui profil sekolah.",
-      );
-    },
   });
 }
 
@@ -70,13 +63,6 @@ export function useUpdateCurrentSppgProfile() {
       });
       toast.success(data.message);
     },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Gagal memperbarui profil SPPG.",
-      );
-    },
   });
 }
 
@@ -91,13 +77,6 @@ export function useUpdateCurrentAdminProfile() {
         queryKey: queryKeys.profile.admin(),
       });
       toast.success(data.message);
-    },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Gagal memperbarui profil admin.",
-      );
     },
   });
 }

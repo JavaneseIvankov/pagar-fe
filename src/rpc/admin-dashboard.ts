@@ -1,117 +1,77 @@
 "use server";
 
 import {
+  normalizePageParams,
+  toPaginatedResult,
+} from "@/lib/pagination/to-paginated-result";
+import {
+  type ApiAdminDashboard,
+  type ApiDataResponse,
+  type ApiListResponse,
+  type ApiMessageResponse,
+  type ApiReview,
+  mapAdminComplaintDtoToDomain,
+  mapAdminComplaintStatusToReviewStatus,
   mapAdminDashboardDtoToDomain,
-  mapAdminDashboardReviewDtoToDomain,
   type TAdminComplaint,
   type TAdminComplaintStatus,
   type TAdminDashboard,
+  type TPaginatedResult,
 } from "@/types";
 import { createServerRpc } from "./server-rpc";
+
+const ADMIN_REVIEWS_PAGE_SIZE = 10;
 
 export interface FetchAdminDashboardReviewsParams {
   limit?: number;
   page?: number;
 }
 
-function resolveAdminDashboardReviewParams(
-  params?: FetchAdminDashboardReviewsParams,
-) {
-  return {
-    page: params?.page && params.page > 0 ? Math.floor(params.page) : 1,
-    limit: params?.limit && params.limit > 0 ? Math.floor(params.limit) : 10,
-  };
-}
-
 export const fetchAdminDashboard = createServerRpc(
-  {
-    operation: "fetchAdminDashboard",
-  },
-  async ({ client }): Promise<TAdminDashboard> => {
-    const dto = await client.getDashboard();
+  "fetchAdminDashboard",
+  async ({ api }): Promise<TAdminDashboard> => {
+    const response =
+      await api.get<ApiDataResponse<ApiAdminDashboard>>("/admin/dashboard");
 
-    return mapAdminDashboardDtoToDomain(dto.data);
+    return mapAdminDashboardDtoToDomain(response.data);
   },
 );
 
 export const fetchAdminDashboardReviews = createServerRpc(
-  {
-    operation: "fetchAdminDashboardReviews",
-  },
+  "fetchAdminDashboardReviews",
   async (
-    { client },
+    { api },
     params?: FetchAdminDashboardReviewsParams,
-  ): Promise<{
-    items: TAdminComplaint[];
-    meta: {
-      currentPage: number;
-      limit: number;
-      totalItems: number;
-      totalPages: number;
-    };
-  }> => {
-    const normalizedParams = resolveAdminDashboardReviewParams(params);
-    const dto = await client.getAdminDashboardReviews({
-      query: {
-        page: normalizedParams.page,
-        limit: normalizedParams.limit,
-      },
-    });
+  ): Promise<TPaginatedResult<TAdminComplaint>> => {
+    const page = normalizePageParams(params, ADMIN_REVIEWS_PAGE_SIZE);
+    const response = await api.get<ApiListResponse<ApiReview>>(
+      "/admin/reviews",
+      { query: page },
+    );
 
-    return {
-      items: dto.data.map(mapAdminDashboardReviewDtoToDomain),
-      meta: {
-        currentPage: dto.meta.currentPage ?? normalizedParams.page,
-        limit: dto.meta.limit ?? normalizedParams.limit,
-        totalItems: dto.meta.totalItems ?? dto.data.length,
-        totalPages:
-          dto.meta.totalPages ??
-          Math.max(
-            1,
-            Math.ceil(
-              (dto.meta.totalItems ?? dto.data.length) / normalizedParams.limit,
-            ),
-          ),
-      },
-    };
+    return toPaginatedResult(
+      response.data.map(mapAdminComplaintDtoToDomain),
+      response.meta,
+      page,
+    );
   },
 );
 
-function mapAdminComplaintStatusToReviewStatus(
-  status: TAdminComplaintStatus,
-): "INVESTIGASI" | "MENUNGGU" | "SELESAI" {
-  switch (status) {
-    case "PENDING":
-      return "MENUNGGU";
-    case "INVESTIGATING":
-      return "INVESTIGASI";
-    case "RESOLVED":
-      return "SELESAI";
-  }
-}
-
 export const updateAdminComplaintStatus = createServerRpc(
-  {
-    operation: "updateAdminComplaintStatus",
-  },
+  "updateAdminComplaintStatus",
   async (
-    { client },
-    input: {
-      idReview: string;
-      status: TAdminComplaintStatus;
-    },
+    { api },
+    input: { idReview: string; status: TAdminComplaintStatus },
   ): Promise<{ message: string }> => {
-    const dto = await client.updateReviewStatus({
-      params: {
-        id_review: input.idReview,
+    const response = await api.patch<ApiMessageResponse>(
+      `/admin/reviews/${encodeURIComponent(input.idReview)}/status`,
+      {
+        body: {
+          status_review: mapAdminComplaintStatusToReviewStatus(input.status),
+        },
       },
-      body: {
-        status_review: mapAdminComplaintStatusToReviewStatus(input.status),
-      },
-    });
+    );
 
-    return {
-      message: dto.message,
-    };
+    return { message: response.message ?? "Status keluhan diperbarui." };
   },
 );

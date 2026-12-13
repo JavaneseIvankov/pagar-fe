@@ -50,17 +50,14 @@ export function AdminKeluhanContainer() {
     <div className="flex w-full flex-col gap-6 sm:gap-8">
       <AdminComplaintsTable
         complaints={complaints}
-        onUpdateStatus={async ({ id, status }) => {
-          await updateComplaintStatusMutation.mutateAsync({
-            id,
-            status,
-          });
+        onUpdateStatus={({ id, status }) => {
+          updateComplaintStatusMutation.mutate({ id, status });
         }}
         updatingComplaintId={updatingComplaintId}
       />
 
       <PaginationControls
-        currentPage={reviewsQuery.data.meta.currentPage}
+        currentPage={reviewsQuery.data.meta.page}
         totalPages={reviewsQuery.data.meta.totalPages}
         onPageChange={(nextPage) => {
           void setPage(nextPage);

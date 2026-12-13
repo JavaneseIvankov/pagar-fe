@@ -1,12 +1,15 @@
 "use server";
 
-import { API_REQUEST_FAILED_MESSAGE, dto, UserFacingError } from "@/lib/api";
 import { requireCurrentRole } from "@/lib/auth/server";
 import {
+  type ApiCreatedReview,
+  type ApiDataResponse,
+  type ApiSppgSummary,
   mapReviewSppgTargetDtoToDomain,
   type TReviewSppgTarget,
 } from "@/types";
 import { createServerRpc } from "./server-rpc";
+import { getImageAttachments, pickFormFields } from "./upload-form";
 
 type ReviewSubmissionRole = "PUBLIC" | "SCHOOL";
 
@@ -19,6 +22,10 @@ export type SubmitCurrentRoleReviewResult = {
   message: string;
 };
 
+const REVIEW_FIELDS = ["id_sppg", "title", "description", "rating_score"];
+/** The school SPPG list is paginated; reviewers pick from all of them. */
+const SCHOOL_SPPG_LIST_LIMIT = 100;
+
 async function getCurrentReviewRole(): Promise<ReviewSubmissionRole> {
   const session = await requireCurrentRole(
     ["PUBLIC", "SCHOOL"],
@@ -28,49 +35,16 @@ async function getCurrentReviewRole(): Promise<ReviewSubmissionRole> {
   return session.user.role;
 }
 
-function getOptionalAttachment(formData: FormData) {
-  const attachment = formData.get("attachment");
-
-  if (!(attachment instanceof File) || attachment.size === 0) {
-    return undefined;
-  }
-
-  if (!["image/jpeg", "image/png", "image/webp"].includes(attachment.type)) {
-    throw new UserFacingError(
-      "Lampiran ulasan harus berupa JPG, PNG, atau WEBP.",
-    );
-  }
-
-  if (attachment.size > 3 * 1024 * 1024) {
-    throw new UserFacingError("Ukuran lampiran ulasan maksimal 3MB.");
-  }
-
-  return [attachment];
-}
-
-function getSingleValue(formData: FormData, key: string) {
-  const value = formData.get(key);
-
-  return typeof value === "string" ? value : "";
-}
-
 export const fetchCurrentReviewSubmissionContext = createServerRpc(
-  {
-    operation: "fetchCurrentReviewSubmissionContext",
-  },
-  async ({ client }): Promise<CurrentReviewSubmissionContext> => {
+  "fetchCurrentReviewSubmissionContext",
+  async ({ api }): Promise<CurrentReviewSubmissionContext> => {
     const role = await getCurrentReviewRole();
-
-    if (role === "PUBLIC") {
-      const response = await client.getPublicSppgList();
-
-      return {
-        role,
-        targets: response.data.map(mapReviewSppgTargetDtoToDomain),
-      };
-    }
-
-    const response = await client.getSchoolSppgList();
+    const response = await api.get<ApiDataResponse<ApiSppgSummary[]>>(
+      role === "PUBLIC" ? "/public/sppg_list" : "/school/sppg_list",
+      role === "PUBLIC"
+        ? undefined
+        : { query: { page: 1, limit: SCHOOL_SPPG_LIST_LIMIT } },
+    );
 
     return {
       role,
@@ -80,46 +54,23 @@ export const fetchCurrentReviewSubmissionContext = createServerRpc(
 );
 
 export const submitCurrentRoleReview = createServerRpc(
-  {
-    operation: "submitCurrentRoleReview",
-  },
+  "submitCurrentRoleReview",
   async (
-    { client, parse },
+    { api },
     formData: FormData,
   ): Promise<SubmitCurrentRoleReviewResult> => {
     const role = await getCurrentReviewRole();
-    const attachment = getOptionalAttachment(formData);
-    const input = parse(
-      dto.createPublicReviewBodySchema,
-      {
-        id_sppg: getSingleValue(formData, "id_sppg"),
-        title: getSingleValue(formData, "title"),
-        description: getSingleValue(formData, "description"),
-        rating_score: Number(getSingleValue(formData, "rating_score")),
-      },
-      "payload",
-      API_REQUEST_FAILED_MESSAGE,
-    );
+    const attachments = getImageAttachments(formData, "attachment").slice(0, 1);
+    const form = pickFormFields(formData, REVIEW_FIELDS);
 
-    if (role === "PUBLIC") {
-      const response = await client.createPublicReview({
-        body: input,
-        files: {
-          attachments: attachment,
-        },
-      });
-
-      return {
-        message: `Ulasan berhasil dikirim dengan ID ${response.data.id_review}.`,
-      };
+    for (const file of attachments) {
+      form.append("attachments", file);
     }
 
-    const response = await client.createSchoolReview({
-      body: input,
-      files: {
-        attachments: attachment,
-      },
-    });
+    const response = await api.post<ApiDataResponse<ApiCreatedReview>>(
+      role === "PUBLIC" ? "/public/reviews" : "/school/review",
+      { form },
+    );
 
     return {
       message: `Ulasan berhasil dikirim dengan ID ${response.data.id_review}.`,

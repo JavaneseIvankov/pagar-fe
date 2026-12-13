@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { SppgReportImage } from "@/components/reports/sppg-report-image";
 
 export interface SppgReportHeroProps {
   title: string;
@@ -25,7 +25,7 @@ export function SppgReportHero({ title, imageUrl }: SppgReportHeroProps) {
   return (
     <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border/10 lg:aspect-[2/1]">
       {canRenderImage ? (
-        <Image fill src={imageUrl} alt={title} className="object-cover" />
+        <SppgReportImage src={imageUrl} alt={title} className="object-cover" />
       ) : (
         <div className="flex h-full items-end bg-[linear-gradient(135deg,rgba(15,118,110,0.16),rgba(255,255,255,0.98))] p-5 sm:p-6">
           <div className="max-w-xl rounded-2xl border border-white/80 bg-white/80 p-4 backdrop-blur">

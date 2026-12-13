@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { SppgReportImage } from "@/components/reports/sppg-report-image";
 import { Card } from "@/components/ui/card";
 import type { TSppgReport } from "@/types";
 
@@ -21,10 +21,10 @@ export function SppgReportRelatedReports({
           >
             <div className="flex h-full items-center gap-4">
               <div className="relative h-[70px] w-[70px] flex-shrink-0 overflow-hidden rounded-lg border border-border/5 bg-muted">
-                <Image
+                <SppgReportImage
+                  compact
                   src={report.imageUrl}
                   alt={report.title}
-                  fill
                   className="object-cover"
                 />
               </div>

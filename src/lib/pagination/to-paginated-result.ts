@@ -1,39 +1,53 @@
-import type { TPaginatedResult } from "@/types";
-import {
-  extractPaginationMeta,
-  type PaginationDefaults,
-} from "./extract-pagination-meta";
+import type { ApiPaginationMeta, TPaginatedResult } from "@/types";
+import { REPORT_LIST_PAGE_SIZE } from "./constants";
 
-interface ToPaginatedResultOptions<TItem> {
-  defaults: PaginationDefaults;
-  envelope?: {
-    currentPage?: number;
-    limit?: number;
-    meta?: {
-      currentPage?: number;
-      limit?: number;
-      totalItems?: number;
-      totalPages?: number;
-    };
-    pagination?: {
-      currentPage?: number;
-      limit?: number;
-      totalItems?: number;
-      totalPages?: number;
-    };
-    totalItems?: number;
-    totalPages?: number;
-  };
-  items: TItem[];
+export type PageParams = {
+  limit: number;
+  page: number;
+};
+
+function toPositiveInt(value: unknown, fallback: number) {
+  const number = Number(value);
+
+  return Number.isFinite(number) && number > 0 ? Math.floor(number) : fallback;
 }
 
-export function toPaginatedResult<TItem>({
-  items,
-  envelope,
-  defaults,
-}: ToPaginatedResultOptions<TItem>): TPaginatedResult<TItem> {
+/** Clamps caller-supplied paging to positive integers. */
+export function normalizePageParams(
+  params: Partial<PageParams> | undefined,
+  defaultLimit = REPORT_LIST_PAGE_SIZE,
+): PageParams {
+  return {
+    page: toPositiveInt(params?.page, 1),
+    limit: toPositiveInt(params?.limit, defaultLimit),
+  };
+}
+
+/**
+ * Wraps a page of items with pagination info. Missing or invalid meta from
+ * the backend falls back to the requested page and the items received.
+ */
+export function toPaginatedResult<TItem>(
+  items: TItem[],
+  meta: ApiPaginationMeta | undefined,
+  requested: PageParams,
+): TPaginatedResult<TItem> {
+  const limit = toPositiveInt(meta?.limit, requested.limit);
+  const page = toPositiveInt(meta?.currentPage, requested.page);
+  const totalItems = toPositiveInt(meta?.totalItems, items.length);
+  const totalPages = toPositiveInt(
+    meta?.totalPages,
+    Math.max(1, Math.ceil(totalItems / limit)),
+  );
+
   return {
     items,
-    meta: extractPaginationMeta(envelope, defaults),
+    meta: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: page < totalPages,
+    },
   };
 }

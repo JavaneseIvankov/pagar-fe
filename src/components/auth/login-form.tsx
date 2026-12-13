@@ -26,15 +26,29 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
+export type LoginNotice = "auth-required" | "session-expired";
+
+const LOGIN_NOTICE_COPY: Record<
+  LoginNotice,
+  { description: string; title: string }
+> = {
+  "auth-required": {
+    title: "Masuk diperlukan",
+    description: "Masuk untuk melanjutkan ke halaman yang Anda tuju.",
+  },
+  "session-expired": {
+    title: "Sesi berakhir",
+    description: "Sesi Anda telah berakhir. Silakan masuk kembali.",
+  },
+};
+
 export interface LoginFormProps {
+  notice?: LoginNotice | null;
   returnTo?: null | string;
-  showAuthRequiredNotice?: boolean;
 }
 
-export function LoginForm({
-  returnTo,
-  showAuthRequiredNotice = false,
-}: LoginFormProps) {
+export function LoginForm({ notice = null, returnTo }: LoginFormProps) {
+  const noticeCopy = notice ? LOGIN_NOTICE_COPY[notice] : null;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const {
@@ -69,17 +83,17 @@ export function LoginForm({
 
   return (
     <div className="flex flex-col gap-4">
-      {showAuthRequiredNotice ? (
+      {noticeCopy ? (
         <div className="flex items-start gap-3 rounded-2xl border border-primary/15 bg-primary/5 p-4 text-foreground/80">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
             <InfoCircleIcon className="h-5 w-5" />
           </div>
           <div className="space-y-1">
             <p className="font-semibold text-body-3 text-foreground">
-              Masuk diperlukan
+              {noticeCopy.title}
             </p>
             <p className="text-body-4 sm:text-body-3">
-              Masuk untuk melanjutkan ke halaman yang Anda tuju.
+              {noticeCopy.description}
             </p>
           </div>
         </div>

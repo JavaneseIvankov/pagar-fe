@@ -1,6 +1,7 @@
 "use server";
 
 import z from "zod/v3";
+import { UserFacingError } from "@/lib/api";
 import { getAuthSession, requireCurrentRole } from "@/lib/auth/server";
 import {
   mapAdminProfileDtoToDomain,
@@ -96,10 +97,12 @@ export const fetchCurrentProfile = createServerRpc(
     }
 
     if (!session) {
-      throw new Error("Sesi profil tidak ditemukan.");
+      throw new UserFacingError("Sesi profil tidak ditemukan.");
     }
 
-    throw new Error("Profil saat ini hanya tersedia untuk publik dan sekolah.");
+    throw new UserFacingError(
+      "Profil saat ini hanya tersedia untuk publik dan sekolah.",
+    );
   },
 );
 

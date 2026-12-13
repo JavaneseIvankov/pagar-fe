@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { REPORT_LIST_PAGE_SIZE } from "@/lib/pagination/constants";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchSppgReviews } from "@/rpc/reports";
+import { fetchSppgReviews } from "@/rpc";
 
 export interface SppgReviewListParams {
   limit?: number;

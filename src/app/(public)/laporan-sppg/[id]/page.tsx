@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { SppgReportDetailContainer } from "@/containers/sppg-report-detail-container";
 import { createServerQueryClient } from "@/lib/query/server-query-client";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchSppgReportDetail } from "@/rpc/reports";
+import { fetchSppgReportDetail } from "@/rpc";
 
 type SppgReportDetailPageProps = {
   params: Promise<{

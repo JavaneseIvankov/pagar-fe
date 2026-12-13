@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { UserFacingError } from "@/lib/api/user-facing-error";
 import { isProduction } from "@/lib/env/server";
 import type { TAuthSession, TRole } from "@/types";
 import {
@@ -42,7 +43,7 @@ export async function requireAuthSession(
   const session = await getAuthSession();
 
   if (!session) {
-    throw new Error(message);
+    throw new UserFacingError(message);
   }
 
   return session;
@@ -65,7 +66,7 @@ export async function requireCurrentRole<
   const session = await requireAuthSession(message);
 
   if (!allowedRoles.includes(session.user.role as Roles[number])) {
-    throw new Error(message);
+    throw new UserFacingError(message);
   }
 
   return session as SessionForRole<Roles[number]>;

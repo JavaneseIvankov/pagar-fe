@@ -1,6 +1,6 @@
 "use server";
 
-import { API_REQUEST_FAILED_MESSAGE, dto } from "@/lib/api";
+import { API_REQUEST_FAILED_MESSAGE, dto, UserFacingError } from "@/lib/api";
 import { createServerRpc } from "./server-rpc";
 
 export type SubmitSppgDailyReportResult = {
@@ -17,16 +17,20 @@ function getSingleValue(formData: FormData, key: string) {
 
 function ensureSupportedImageAttachments(attachments: File[]) {
   if (attachments.length === 0 || attachments.length > 2) {
-    throw new Error("Lampiran laporan harian harus berjumlah 1 sampai 2 file.");
+    throw new UserFacingError(
+      "Lampiran laporan harian harus berjumlah 1 sampai 2 file.",
+    );
   }
 
   for (const attachment of attachments) {
     if (!["image/jpeg", "image/png", "image/webp"].includes(attachment.type)) {
-      throw new Error("Lampiran hanya boleh berupa JPG, PNG, atau WEBP.");
+      throw new UserFacingError(
+        "Lampiran hanya boleh berupa JPG, PNG, atau WEBP.",
+      );
     }
 
     if (attachment.size > 3 * 1024 * 1024) {
-      throw new Error("Ukuran setiap lampiran maksimal 3MB.");
+      throw new UserFacingError("Ukuran setiap lampiran maksimal 3MB.");
     }
   }
 }

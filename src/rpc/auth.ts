@@ -10,6 +10,7 @@ import {
   type TAuthRegistrationResult,
 } from "@/types";
 import { createServerRpc } from "./server-rpc";
+import { unwrapServerRpcResult } from "./server-rpc-result";
 
 type AuthActionErrorResult = {
   message: string;
@@ -195,7 +196,7 @@ export async function loginUser(
   input: LoginUserInput,
 ): Promise<AuthActionResult> {
   try {
-    const response = await loginWithBackend(input);
+    const response = unwrapServerRpcResult(await loginWithBackend(input));
     const session = mapLoginDtoToDomain(response.data);
     const safeReturnTo = getSafeReturnToPath(input.returnTo);
 
@@ -219,7 +220,7 @@ export async function registerUser(
   input: RegisterUserInput,
 ): Promise<AuthActionResult> {
   try {
-    const result = await registerWithBackend(input);
+    const result = unwrapServerRpcResult(await registerWithBackend(input));
 
     return {
       status: "success",
@@ -238,7 +239,9 @@ export async function requestPasswordReset(
   input: RequestPasswordResetInput,
 ): Promise<PasswordRecoveryActionResult> {
   try {
-    const result = await requestPasswordResetWithBackend(input);
+    const result = unwrapServerRpcResult(
+      await requestPasswordResetWithBackend(input),
+    );
 
     return {
       status: "success",
@@ -259,7 +262,7 @@ export async function resetPassword(
   input: ResetPasswordInput,
 ): Promise<PasswordRecoveryActionResult> {
   try {
-    const result = await resetPasswordWithBackend(input);
+    const result = unwrapServerRpcResult(await resetPasswordWithBackend(input));
 
     return {
       status: "success",

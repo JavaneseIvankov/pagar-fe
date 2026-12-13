@@ -4,7 +4,7 @@ import { SppgReportContainer } from "@/containers/sppg-report-container";
 import { REPORT_LIST_PAGE_SIZE } from "@/lib/pagination/constants";
 import { createServerQueryClient } from "@/lib/query/server-query-client";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchSppgReports } from "@/rpc/reports";
+import { fetchSppgReports } from "@/rpc";
 
 export default async function SppgReportPage() {
   const queryClient = createServerQueryClient();

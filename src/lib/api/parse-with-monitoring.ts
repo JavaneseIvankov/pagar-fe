@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { ZodError, type ZodTypeAny } from "zod/v3";
 import { reportApiBoundaryFailure } from "./monitoring";
+import { UserFacingError } from "./user-facing-error";
 
 export function parseWithMonitoring<TSchema extends ZodTypeAny>(options: {
   schema: TSchema;
@@ -40,7 +41,7 @@ export function parseWithMonitoring<TSchema extends ZodTypeAny>(options: {
         metadata: options.metadata,
       });
 
-      throw new Error(options.publicMessage);
+      throw new UserFacingError(options.publicMessage);
     }
 
     throw error;

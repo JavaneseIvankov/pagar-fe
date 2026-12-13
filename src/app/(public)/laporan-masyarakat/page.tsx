@@ -4,7 +4,7 @@ import { PublicReportContainer } from "@/containers/public-report-container";
 import { REPORT_LIST_PAGE_SIZE } from "@/lib/pagination/constants";
 import { createServerQueryClient } from "@/lib/query/server-query-client";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchPublicReviews } from "@/rpc/reports";
+import { fetchPublicReviews } from "@/rpc";
 
 export default async function PublicReportPage() {
   const queryClient = createServerQueryClient();

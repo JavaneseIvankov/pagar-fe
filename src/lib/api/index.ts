@@ -37,3 +37,4 @@ export {
   ApiDownloadError,
   createSppgReportExportHelper,
 } from "./report-export";
+export { UserFacingError } from "./user-facing-error";

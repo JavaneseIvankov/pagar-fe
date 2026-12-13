@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
-import { fetchSppgReportDetail } from "@/rpc/reports";
+import { fetchSppgReportDetail } from "@/rpc";
 
 export function useSppgReportDetail(id: string) {
   return useQuery({

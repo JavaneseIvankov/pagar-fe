@@ -1,6 +1,6 @@
 "use server";
 
-import { API_REQUEST_FAILED_MESSAGE, dto } from "@/lib/api";
+import { API_REQUEST_FAILED_MESSAGE, dto, UserFacingError } from "@/lib/api";
 import { requireCurrentRole } from "@/lib/auth/server";
 import {
   mapReviewSppgTargetDtoToDomain,
@@ -36,11 +36,13 @@ function getOptionalAttachment(formData: FormData) {
   }
 
   if (!["image/jpeg", "image/png", "image/webp"].includes(attachment.type)) {
-    throw new Error("Lampiran ulasan harus berupa JPG, PNG, atau WEBP.");
+    throw new UserFacingError(
+      "Lampiran ulasan harus berupa JPG, PNG, atau WEBP.",
+    );
   }
 
   if (attachment.size > 3 * 1024 * 1024) {
-    throw new Error("Ukuran lampiran ulasan maksimal 3MB.");
+    throw new UserFacingError("Ukuran lampiran ulasan maksimal 3MB.");
   }
 
   return [attachment];

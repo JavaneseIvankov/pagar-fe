@@ -79,9 +79,7 @@ export function HeroSection() {
           <div className="absolute inset-0 flex items-center justify-center bg-green-100/50 font-bold text-2xl text-green-800/20">
             <Image
               fill
-              src={
-                "https://bhnybebpsxnfyazsjxtk.supabase.co/storage/v1/object/public/pagar-assets/landing-hero-biggest.jpg"
-              }
+              src={"/assets/landing-hero-biggest.jpg"}
               alt="main hero"
               priority
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 500px"
@@ -92,9 +90,7 @@ export function HeroSection() {
           <div className="absolute inset-0 flex items-center justify-center bg-orange-100/50 font-bold text-orange-800/20 text-xl">
             <Image
               fill
-              src={
-                "https://bhnybebpsxnfyazsjxtk.supabase.co/storage/v1/object/public/pagar-assets/landing-hero-small.jpg"
-              }
+              src={"/assets/landing-hero-small.jpg"}
               alt="smaller hero"
               priority
               sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, 250px"
@@ -105,9 +101,7 @@ export function HeroSection() {
           <div className="absolute inset-0 flex items-center justify-center bg-blue-100/50 font-bold text-blue-800/20 text-sm">
             <Image
               fill
-              src={
-                "https://bhnybebpsxnfyazsjxtk.supabase.co/storage/v1/object/public/pagar-assets/landing-hero-small-1.jpg"
-              }
+              src={"/assets/landing-hero-small-1.jpg"}
               alt="smaller hero"
               priority
               sizes="(max-width: 768px) 33vw, (max-width: 1200px) 20vw, 167px"

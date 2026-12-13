@@ -10,7 +10,7 @@ export function AppLogoImage({ className }: { className?: string }) {
         className="object-contain"
         fill
         alt="pagar logo"
-        src="https://bhnybebpsxnfyazsjxtk.supabase.co/storage/v1/object/public/pagar-assets/pagar-logo.webp"
+        src="/assets/pagar-logo.webp"
       />
     </div>
   );

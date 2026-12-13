@@ -1,9 +1,25 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
+// Canonical public origin used by metadata, robots.txt, sitemap.xml and JSON-LD.
+// Netlify sets `URL` to the project's main production URL during builds
+// (deploy previews included), so no extra variable is needed there.
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  process.env.URL ??
+  "http://localhost:3000"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  env: {
+    NEXT_PUBLIC_SITE_URL: siteUrl,
+  },
   images: {
+    // Images are already resized by Cloudinary on upload (800x600 limit), so
+    // serve them straight from their origin. This keeps image bytes off the
+    // host's bandwidth/compute quota and disables the `/_next/image` endpoint,
+    // which could otherwise be abused to optimize arbitrary Cloudinary images.
+    unoptimized: true,
     dangerouslyAllowSVG: true,
     remotePatterns: [
       {
@@ -17,11 +33,6 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "bhnybebpsxnfyazsjxtk.supabase.co",
-      },
-      // FIXME: temporary
-      {
-        protocol: "https",
-        hostname: "example.com",
       },
     ],
   },

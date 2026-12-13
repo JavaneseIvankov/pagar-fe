@@ -8,6 +8,10 @@ import { toast } from "sonner";
 import z from "zod/v3";
 import { createIndexedDbDraftStorage } from "@/lib/form-draft/indexeddb-draft-storage";
 import type { PersistedDraftEnvelope } from "@/lib/form-draft/types";
+import {
+  compressImageForUpload,
+  MAX_UPLOAD_REQUEST_BYTES,
+} from "@/lib/image-compression";
 import { queryKeys } from "@/lib/query-keys";
 import { submitSppgDailyReport } from "@/rpc";
 import { usePersistedFormDraft } from "./use-persisted-form-draft";
@@ -153,7 +157,25 @@ export function usePersistedSppgCreateReportForm() {
         ),
       );
 
-      for (const file of [...data.fotoMakanan, ...data.buktiAnggaran]) {
+      // Two photos of up to 3MB each would exceed the serverless request
+      // limit, so shrink them in the browser first.
+      const attachments = await Promise.all(
+        [...data.fotoMakanan, ...data.buktiAnggaran].map((file) =>
+          compressImageForUpload(file),
+        ),
+      );
+      const totalAttachmentBytes = attachments.reduce(
+        (total, file) => total + file.size,
+        0,
+      );
+
+      if (totalAttachmentBytes > MAX_UPLOAD_REQUEST_BYTES) {
+        throw new Error(
+          "Total ukuran lampiran terlalu besar (maksimal 4MB). Gunakan foto dengan resolusi lebih kecil.",
+        );
+      }
+
+      for (const file of attachments) {
         formData.append("attachments", file);
       }
 

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { logoutAction } from "@/lib/auth";
+import { SITE_URL } from "@/lib/site-url";
 import type { TAuthSession } from "@/types";
 
 import { CtaSection } from "./cta-section";
@@ -40,15 +41,15 @@ export function LandingPageClient({
             "@context": "https://schema.org",
             "@type": "Organization",
             name: "Pagar",
-            url: "https://pagar-fe.vercel.app",
-            logo: "https://pagar-fe.vercel.app/logo.png",
+            url: SITE_URL,
+            logo: `${SITE_URL}/logo.png`,
             description:
               "Platform terintegrasi untuk memantau kualitas nutrisi makanan dan transparansi anggaran di sekolah Indonesia",
             sameAs: [],
             contactPoint: {
               "@type": "ContactPoint",
               contactType: "Customer Support",
-              url: "https://pagar-fe.vercel.app",
+              url: SITE_URL,
             },
           }),
         }}
@@ -60,15 +61,14 @@ export function LandingPageClient({
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "WebSite",
-            url: "https://pagar-fe.vercel.app",
+            url: SITE_URL,
             name: "Pagar",
             description: "Transparansi Nutrisi & Anggaran Makanan Sekolah",
             potentialAction: {
               "@type": "SearchAction",
               target: {
                 "@type": "EntryPoint",
-                urlTemplate:
-                  "https://pagar-fe.vercel.app/search?q={search_term_string}",
+                urlTemplate: `${SITE_URL}/search?q={search_term_string}`,
               },
               "query-input": "required name=search_term_string",
             },

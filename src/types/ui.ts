@@ -249,7 +249,6 @@ export type TSppgPeriodicReport = {
   id: string;
   periode: string;
   monthIndex: number;
-  status: "VERIFIED" | "NOT_VERIFIED";
   totalMeal: number;
   totalBudget: number;
 };

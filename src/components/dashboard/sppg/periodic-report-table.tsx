@@ -5,7 +5,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { DashboardCard } from "@/components/dashboard/dashboard-card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -25,7 +24,6 @@ import {
 } from "@/components/ui/table";
 import { formatCurrencyIdr } from "@/lib/formatters";
 import { MOTION_TRANSITIONS } from "@/lib/motion/tokens";
-import { getPeriodicReportVerificationStatusUi } from "@/lib/ui-mappers";
 import type { TSppgPeriodicReport } from "@/types";
 
 interface PeriodicReportFilterOption {
@@ -131,18 +129,6 @@ export function PeriodicReportTable({
                           {report.totalMeal} Buah
                         </p>
                       </div>
-                      <Badge
-                        variant="secondary"
-                        className={
-                          getPeriodicReportVerificationStatusUi(report.status)
-                            .className
-                        }
-                      >
-                        {
-                          getPeriodicReportVerificationStatusUi(report.status)
-                            .label
-                        }
-                      </Badge>
                     </div>
                     <div className="mt-4 flex items-center justify-between gap-3">
                       <p className="font-semibold text-sm tabular-nums">
@@ -180,9 +166,6 @@ export function PeriodicReportTable({
                     <TableHead className="pb-4 font-medium text-muted-foreground text-xs uppercase tracking-wider">
                       TOTAL ANGGARAN
                     </TableHead>
-                    <TableHead className="pb-4 font-medium text-muted-foreground text-xs uppercase tracking-wider">
-                      STATUS
-                    </TableHead>
                     <TableHead className="pb-4 text-right font-medium text-muted-foreground text-xs uppercase tracking-wider">
                       AKSI
                     </TableHead>
@@ -202,20 +185,6 @@ export function PeriodicReportTable({
                       </TableCell>
                       <TableCell className="py-5 font-medium text-base">
                         {formatCurrencyIdr(report.totalBudget)}
-                      </TableCell>
-                      <TableCell className="py-5">
-                        <Badge
-                          variant="secondary"
-                          className={
-                            getPeriodicReportVerificationStatusUi(report.status)
-                              .className
-                          }
-                        >
-                          {
-                            getPeriodicReportVerificationStatusUi(report.status)
-                              .label
-                          }
-                        </Badge>
                       </TableCell>
                       <TableCell className="py-5 text-right">
                         <Button

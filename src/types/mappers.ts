@@ -432,7 +432,6 @@ export function mapPeriodicReportsDtoToDomain(
       id: key,
       periode: monthFormatter.format(date),
       monthIndex,
-      status: "VERIFIED",
       totalMeal: 0,
       totalBudget: 0,
     };

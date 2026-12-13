@@ -50,12 +50,16 @@ export function computeNutritionBreakdown(
   const inferredCalories = truncateValue(
     proteinCalories + carbCalories + fatCalories,
   );
+  // The backend's stored energy is the source of truth (the PDF export uses
+  // it too); the macro-derived value is only a fallback when it is missing.
+  const storedCalories = truncateValue(nutritionalFacts.calories.inKcal);
   const displayCalories =
-    inferredCalories > 0
-      ? inferredCalories
-      : truncateValue(nutritionalFacts.calories.inKcal);
+    storedCalories > 0 ? storedCalories : inferredCalories;
   const hasMacroBreakdown = inferredCalories > 0;
-  const totalCalories = displayCalories > 0 ? displayCalories : 0;
+  // Shares describe the macro composition, so they are measured against the
+  // macro-derived energy and always add up to 100%. Without macros they are
+  // spread over the stored energy using the AKG ratios.
+  const totalCalories = hasMacroBreakdown ? inferredCalories : displayCalories;
 
   const toShare = (value: number, grams: number): NutritionShare => ({
     calories: truncateValue(value),

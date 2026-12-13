@@ -1,7 +1,7 @@
 import { CheckCircle } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import Image from "next/image";
 import Link from "next/link";
+import { SppgReportImage } from "@/components/reports/sppg-report-image";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -73,8 +73,7 @@ export function SppgReportCard({ report }: SppgReportCardProps) {
 
       <CardContent className="flex flex-col @[40px]:gap-5 gap-4 @[40px]:px-5 px-3 @[40px]:py-5 py-3">
         <div className="relative aspect-[4/3] w-full overflow-hidden @[40px]:rounded-md rounded-sm">
-          <Image
-            fill
+          <SppgReportImage
             src={report.imageUrl}
             alt={report.title}
             className="motion-image-reveal object-cover transition-transform duration-[var(--motion-duration-slow)] ease-[var(--motion-ease-out)] group-hover:scale-[1.03]"

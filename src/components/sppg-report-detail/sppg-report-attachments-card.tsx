@@ -4,7 +4,7 @@ import {
   File01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import Image from "next/image";
+import { SppgReportImage } from "@/components/reports/sppg-report-image";
 import { CardContent } from "@/components/ui/card";
 import type { TAttachment } from "@/types";
 import {
@@ -37,25 +37,28 @@ export function SppgReportAttachmentsCard({
 
           if (isImage) {
             return (
-              <a
+              <div
                 key={attachment.id}
-                href={attachment.url}
-                target="_blank"
-                rel="noreferrer"
-                className="group relative flex aspect-video w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border/50 bg-muted/30"
+                className="group relative aspect-video w-full overflow-hidden rounded-xl border border-border/50 bg-muted/30"
               >
-                <Image
+                <SppgReportImage
                   src={attachment.url}
                   alt={attachment.label}
-                  fill
                   className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                  <span className="rounded-lg bg-black/50 px-4 py-2 font-medium text-sm text-white backdrop-blur-sm">
-                    Lihat Gambar
-                  </span>
-                </div>
-              </a>
+                >
+                  <a
+                    href={attachment.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-300 hover:opacity-100 focus-visible:opacity-100"
+                  >
+                    <span className="rounded-lg bg-black/50 px-4 py-2 font-medium text-sm text-white backdrop-blur-sm">
+                      Lihat Gambar
+                      <span className="sr-only"> {attachment.label}</span>
+                    </span>
+                  </a>
+                </SppgReportImage>
+              </div>
             );
           }
 

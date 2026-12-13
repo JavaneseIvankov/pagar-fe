@@ -7,7 +7,6 @@ import {
 } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { MotionConfig } from "motion/react";
-import { debounce } from "nuqs";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
@@ -74,7 +73,7 @@ export default function Providers({
 
   return (
     <QueryClientProvider client={qc}>
-      <NuqsAdapter defaultOptions={{ limitUrlUpdates: debounce(500) }}>
+      <NuqsAdapter>
         <ReactQueryDevtools initialIsOpen={false} />
         <MotionConfig
           reducedMotion={reducedMotionMode}

@@ -101,6 +101,7 @@ export function CreateReportForm({
 
   return (
     <form
+      method="post"
       onSubmit={handleSubmit(onSubmit, () => {
         toast.error("Form belum valid. Periksa field yang ditandai merah.");
       })}

@@ -15,7 +15,11 @@ export function ForgotPasswordForm() {
   const { register, onSubmit, errors, isPending } = useForgotPassword();
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-6 rounded-md p-4">
+    <form
+      method="post"
+      onSubmit={onSubmit}
+      className="flex flex-col gap-6 rounded-md p-4"
+    >
       <FieldGroup>
         <Field data-invalid={!!errors.email}>
           <FieldLabel htmlFor="email">Email</FieldLabel>

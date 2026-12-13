@@ -186,6 +186,7 @@ export function CreateAkunDialog({
         </DialogHeader>
 
         <form
+          method="post"
           onSubmit={handleSubmit(submitForm)}
           className="flex flex-col gap-5"
         >

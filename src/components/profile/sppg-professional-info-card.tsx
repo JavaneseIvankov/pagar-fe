@@ -75,6 +75,7 @@ export function SppgProfessionalInfoCard({
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-5 p-6 pt-2">
         <form
+          method="post"
           onSubmit={handleSubmit(handleFormSubmit)}
           className="flex h-full flex-col gap-5"
         >

@@ -10,11 +10,11 @@ import {
 } from "@/lib/auth/redirects";
 import { getAuthSessionFromRequest } from "@/lib/auth/request";
 
+// /laporan-masyarakat and /laporan-sppg are public (read-only), so they are
+// neither protected nor matched here.
 function isProtectedPath(pathname: string) {
   return (
     pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/laporan-masyarakat") ||
-    pathname.startsWith("/laporan-sppg") ||
     pathname.startsWith("/profil") ||
     pathname.startsWith("/tambah-laporan")
   );
@@ -86,9 +86,6 @@ export const config = {
     "/dashboard",
     "/auth/:path*",
     "/dashboard/:path*",
-    "/laporan-masyarakat",
-    "/laporan-sppg",
-    "/laporan-sppg/:path*",
     "/profil",
     "/tambah-laporan",
   ],

@@ -139,7 +139,8 @@ export function mapPublicReviewDtoToDomain(dto: ApiReview): TPublicReview {
   const sppgId = String(dto.id_sppg ?? "");
   const sppgName = dto.sppg?.sppg_name;
   const reporterName =
-    !dto.is_anonymous && dto.school ? dto.school.school_name : "Anonim";
+    dto.author_name?.trim() ||
+    (!dto.is_anonymous && dto.school ? dto.school.school_name : "Anonim");
 
   return {
     id: String(dto.id_review),

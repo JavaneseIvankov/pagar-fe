@@ -54,15 +54,25 @@ export function HeroSection() {
           hingga alokasi biaya bahan baku demi masa depan Indonesia yang lebih
           baik.
         </motion.p>
-        <motion.div variants={STAGGER_CHILD} className="mt-8">
+        <motion.div
+          variants={STAGGER_CHILD}
+          className="mt-8 flex flex-wrap items-center gap-3"
+        >
           <Button
             asChild
             className="inline-flex h-auto origin-center items-center gap-2 px-6 py-3 transition-all duration-150 ease-out hover:shadow-lg active:scale-[0.97]"
           >
-            <Link href="#tentang-kami">
-              Baca Selengkapnya
+            <Link href="/laporan-sppg">
+              Lihat Laporan
               <HugeiconsIcon icon={ArrowRight01Icon} size={18} />
             </Link>
+          </Button>
+          <Button
+            asChild
+            variant="ghost"
+            className="h-auto origin-center px-6 py-3 transition-all duration-150 ease-out active:scale-[0.97]"
+          >
+            <Link href="#tentang-kami">Baca Selengkapnya</Link>
           </Button>
         </motion.div>
       </motion.div>

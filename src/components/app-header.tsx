@@ -4,6 +4,7 @@ import { Add01Icon, Home01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LOGIN_RETURN_TO_PARAM } from "@/lib/auth/redirects";
 import { cn } from "@/lib/utils";
 import { useLogout } from "@/hooks/use-logout";
 import type { TAuthSession, TRole } from "@/types";
@@ -131,7 +132,11 @@ function HeaderActions({
             }),
             navButtonClassName,
           )}
-          href={"/tambah-laporan"}
+          href={
+            session
+              ? "/tambah-laporan"
+              : `/auth/masuk?${LOGIN_RETURN_TO_PARAM}=${encodeURIComponent("/tambah-laporan")}`
+          }
           title="Tambah laporan"
           aria-label="Tambah laporan"
         >

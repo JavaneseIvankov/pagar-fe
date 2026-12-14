@@ -39,17 +39,12 @@ export interface FetchReportListParams {
 }
 
 /**
- * Public and school accounts read the same dashboards from different
- * backend prefixes.
+ * Reading reports and reviews is public: every visitor, signed in or not,
+ * uses the same anonymous endpoints (`auth: false`), so the data never
+ * depends on who is looking and a stale token cannot break these pages.
  */
-async function getDashboardPrefix() {
-  const session = await requireCurrentRole(
-    ["PUBLIC", "SCHOOL"],
-    "Halaman laporan hanya tersedia untuk akun publik dan sekolah.",
-  );
-
-  return session.user.role === "PUBLIC" ? "/public" : "/school";
-}
+const PUBLIC_DASHBOARD_PATH = "/public/dashboard";
+const PUBLIC_READ_OPTIONS = { auth: false } as const;
 
 function toListQuery(page: PageParams, search?: string) {
   return { ...page, search: search?.trim() || undefined };
@@ -61,11 +56,10 @@ export const fetchSppgReports = createServerRpc(
     { api },
     params?: FetchReportListParams,
   ): Promise<TPaginatedResult<TSppgReport>> => {
-    const prefix = await getDashboardPrefix();
     const page = normalizePageParams(params);
     const response = await api.get<ApiListResponse<ApiDailyReport>>(
-      `${prefix}/dashboard/sppg_reports`,
-      { query: toListQuery(page, params?.search) },
+      `${PUBLIC_DASHBOARD_PATH}/sppg_reports`,
+      { ...PUBLIC_READ_OPTIONS, query: toListQuery(page, params?.search) },
     );
 
     return toPaginatedResult(
@@ -82,11 +76,10 @@ export const fetchPublicReviews = createServerRpc(
     { api },
     params?: FetchReportListParams,
   ): Promise<TPaginatedResult<TPublicReview>> => {
-    const prefix = await getDashboardPrefix();
     const page = normalizePageParams(params);
     const response = await api.get<ApiListResponse<ApiReview>>(
-      `${prefix}/dashboard/reviews`,
-      { query: toListQuery(page, params?.search) },
+      `${PUBLIC_DASHBOARD_PATH}/reviews`,
+      { ...PUBLIC_READ_OPTIONS, query: toListQuery(page, params?.search) },
     );
 
     return toPaginatedResult(
@@ -125,15 +118,16 @@ export const fetchSppgReviews = createServerRpc(
 export const fetchSppgReportDetail = createServerRpc(
   "fetchSppgReportDetail",
   async ({ api }, id: string): Promise<TSppgReportDetail | null> => {
-    const prefix = await getDashboardPrefix();
-    const reportsPath = `${prefix}/dashboard/sppg_reports`;
+    const reportsPath = `${PUBLIC_DASHBOARD_PATH}/sppg_reports`;
 
     try {
       const [detail, latest] = await Promise.all([
         api.get<ApiDataResponse<ApiDailyReport>>(
           `${reportsPath}/${encodeURIComponent(id)}`,
+          PUBLIC_READ_OPTIONS,
         ),
         api.get<ApiListResponse<ApiDailyReport>>(reportsPath, {
+          ...PUBLIC_READ_OPTIONS,
           query: { page: 1, limit: RELATED_REPORTS_COUNT + 1 },
         }),
       ]);

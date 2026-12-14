@@ -35,8 +35,6 @@ export interface NavbarProps {
 }
 
 export function Navbar({ session, onLogout }: NavbarProps) {
-  const isSchoolOrPublic =
-    session?.user.role === "PUBLIC" || session?.user.role === "SCHOOL";
   const isSppgOrAdmin =
     session?.user.role === "SPPG" || session?.user.role === "ADMIN";
 
@@ -70,14 +68,12 @@ export function Navbar({ session, onLogout }: NavbarProps) {
             >
               Alur Proses
             </a>
-            {isSchoolOrPublic && (
-              <Link
-                href="/laporan-masyarakat"
-                className="font-medium text-neutral-600 text-sm transition-colors hover:text-green-600"
-              >
-                Laporan
-              </Link>
-            )}
+            <Link
+              href="/laporan-sppg"
+              className="font-medium text-neutral-600 text-sm transition-colors hover:text-green-600"
+            >
+              Laporan
+            </Link>
           </nav>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

@@ -74,6 +74,8 @@ export interface ApiDailyReport {
 }
 
 export interface ApiReview {
+  /** Display label for the reporter, already anonymized by the backend. */
+  author_name?: Nullable<string>;
   attachments?: Array<Pick<ApiAttachment, "file_url">>;
   createdAt?: string;
   description?: Nullable<string>;

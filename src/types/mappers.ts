@@ -176,8 +176,7 @@ export function mapAdminComplaintDtoToDomain(dto: ApiReview): TAdminComplaint {
     authorName: dto.user?.username ?? "Anonim",
     description: dto.description ?? "Tidak ada detail keluhan.",
     title: dto.title ?? "Keluhan",
-    vendorName:
-      dto.sppg?.sppg_name ?? (dto.id_sppg ? `SPPG ${dto.id_sppg}` : "Vendor"),
+    vendorName: dto.sppg?.sppg_name ?? "SPPG tidak diketahui",
     imageUrl: firstAttachmentUrl(dto.attachments, ""),
     status: mapReviewStatusToAdminComplaintStatus(dto.status_review),
   };
@@ -204,6 +203,7 @@ export function mapSppgReportDtoToDomain(dto: ApiDailyReport): TSppgReport {
     nutritionalFacts: createNutritionalFacts(dto),
     content: dto.menu_description ?? "",
     status: "SUBMITTED",
+    totalPortion: toNumber(dto.total_portion),
   };
 }
 
@@ -246,7 +246,6 @@ export function mapSppgDashboardDtoToDomain(
       isDailyReportSubmitted: widgets.status_hari_ini === "SELESAI",
       weeklyCalories: {
         average: toNumber(widgets.rata_rata_kalori),
-        percentFromLastWeek: 0,
       },
       budget: {
         monthly: {

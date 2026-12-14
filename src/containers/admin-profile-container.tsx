@@ -48,12 +48,6 @@ export function AdminProfileContainer() {
         </p>
       </div>
 
-      <div className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-accent-foreground text-sm leading-relaxed">
-        Profil admin sekarang dibaca dari backend. Detail akses di samping masih
-        memakai metadata placeholder frontend sampai backend menyediakan data
-        izin yang lebih rinci.
-      </div>
-
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
         <AdminAccountSettingsCard
           profile={currentProfile}
@@ -61,12 +55,6 @@ export function AdminProfileContainer() {
         />
         <AdminAccessDetailsCard accessDetails={accessDetails} />
       </div>
-
-      <p className="text-center text-muted-foreground text-sm">
-        Nama, email, username, dan kata sandi admin sudah bisa diperbarui.
-        Detail akses tetap mengikuti placeholder frontend sampai backend
-        mengirimkan metadata izin yang lengkap.
-      </p>
     </div>
   );
 }

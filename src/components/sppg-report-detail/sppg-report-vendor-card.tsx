@@ -1,8 +1,4 @@
-import {
-  LocationIcon,
-  PeopleIcon,
-  ShopIcon,
-} from "@/components/exported-icons";
+import { LocationIcon, ShopIcon } from "@/components/exported-icons";
 import { CardContent, CardHeader } from "@/components/ui/card";
 import type { TSppgReport } from "@/types";
 import { SppgDetailSectionCard } from "./sppg-report-detail-layout";
@@ -28,17 +24,10 @@ export function SppgReportVendorCard({ vendor }: SppgReportVendorCardProps) {
             <h3 className="truncate font-bold text-base leading-tight md:text-lg">
               {vendor.sppgName}
             </h3>
-            <p className="mt-1 font-medium text-muted-foreground text-xs">
-              Vendor Terakreditasi B
-            </p>
           </div>
         </div>
 
         <div className="mt-2 flex flex-col gap-2.5 font-medium text-foreground/70 text-xs">
-          <div className="flex items-center gap-3">
-            <PeopleIcon className="h-4 w-4 flex-shrink-0 text-foreground/40" />
-            <span>Kepemilikan : Perseorangan</span>
-          </div>
           <div className="flex items-start gap-3">
             <LocationIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-foreground/40" />
             <span className="line-clamp-3 break-words leading-snug">

@@ -35,9 +35,12 @@ export function SppgReportRelatedReports({
                 <div className="mb-1 line-clamp-1 font-bold text-foreground text-sm leading-tight">
                   {report.title}
                 </div>
-                <div className="font-medium text-muted-foreground text-xs">
-                  Rp 15.000
-                </div>
+                {report.totalPortion > 0 && (
+                  <div className="font-medium text-muted-foreground text-xs">
+                    {new Intl.NumberFormat("id-ID").format(report.totalPortion)}{" "}
+                    porsi
+                  </div>
+                )}
               </div>
             </div>
           </Card>

@@ -7,7 +7,7 @@ import { DashboardCard } from "./dashboard-card";
 export interface SummaryCardProps {
   icon: ReactNode;
   iconClassName?: string;
-  badgeText: string;
+  badgeText?: string;
   badgeClassName?: string;
   title: string;
   value: string;
@@ -33,15 +33,17 @@ export function SummaryCard({
           >
             {icon}
           </div>
-          <Badge
-            variant="secondary"
-            className={cn(
-              "max-w-full rounded-full px-3 py-1 text-center font-semibold text-sm",
-              badgeClassName,
-            )}
-          >
-            {badgeText}
-          </Badge>
+          {badgeText && (
+            <Badge
+              variant="secondary"
+              className={cn(
+                "max-w-full rounded-full px-3 py-1 text-center font-semibold text-sm",
+                badgeClassName,
+              )}
+            >
+              {badgeText}
+            </Badge>
+          )}
         </div>
         <div className="flex flex-col gap-1">
           <p className="line-clamp-2 font-medium text-body-4 text-muted-foreground">

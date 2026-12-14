@@ -160,6 +160,8 @@ export type TSppgReport = {
   nutritionalFacts: TNutritionalFacts;
   content: string;
   status: TSppgReportStatus;
+  /** Portions cooked that day; 0 when the backend did not send it. */
+  totalPortion: number;
 };
 
 export type TSppgReportSummary = {
@@ -225,7 +227,6 @@ export type TSppgStatistics = {
   isDailyReportSubmitted: boolean;
   weeklyCalories: {
     average: number;
-    percentFromLastWeek: number;
   };
   budget: {
     monthly: {

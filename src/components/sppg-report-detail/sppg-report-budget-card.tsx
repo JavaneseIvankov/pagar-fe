@@ -10,10 +10,16 @@ import {
 
 export interface SppgReportBudgetCardProps {
   budget: TBudget;
+  totalPortion: number;
 }
 
-export function SppgReportBudgetCard({ budget }: SppgReportBudgetCardProps) {
+export function SppgReportBudgetCard({
+  budget,
+  totalPortion,
+}: SppgReportBudgetCardProps) {
   const isEmpty = !budget?.items || budget.items.length === 0;
+  const pricePerPortion =
+    totalPortion > 0 ? Math.round(budget.totalPrice / totalPortion) : null;
 
   return (
     <SppgDetailSectionCard>
@@ -48,11 +54,29 @@ export function SppgReportBudgetCard({ budget }: SppgReportBudgetCardProps) {
 
             <Separator className="border-foreground/10" />
 
-            <div className="flex items-center justify-between pb-0 font-extrabold text-sm md:text-base">
-              <span>Total Harga Per Porsi</span>
-              <span className="text-base text-green-500 md:text-lg">
-                {formatCurrencyIdr(budget.totalPrice)}
-              </span>
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between font-extrabold text-sm md:text-base">
+                <span>Total Anggaran Hari Ini</span>
+                <span className="text-base text-green-500 md:text-lg">
+                  {formatCurrencyIdr(budget.totalPrice)}
+                </span>
+              </div>
+              {totalPortion > 0 && (
+                <div className="flex items-center justify-between text-foreground/80 text-xs md:text-sm">
+                  <span>Jumlah Porsi</span>
+                  <span className="font-bold">
+                    {new Intl.NumberFormat("id-ID").format(totalPortion)} porsi
+                  </span>
+                </div>
+              )}
+              {pricePerPortion !== null && (
+                <div className="flex items-center justify-between text-foreground/80 text-xs md:text-sm">
+                  <span>Harga Per Porsi</span>
+                  <span className="font-bold">
+                    {formatCurrencyIdr(pricePerPortion)}
+                  </span>
+                </div>
+              )}
             </div>
           </>
         )}

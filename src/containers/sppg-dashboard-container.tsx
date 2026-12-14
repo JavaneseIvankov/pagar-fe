@@ -35,7 +35,6 @@ const mapSummaryMetrics = (statistics: TSppgStatistics) => [
     id: "metric-2",
     title: "Rata-rata Kalori (Minggu ini)",
     value: `${statistics.weeklyCalories.average} kkal`,
-    badgeText: `${statistics.weeklyCalories.percentFromLastWeek > 0 ? "+" : ""}${statistics.weeklyCalories.percentFromLastWeek}%`,
     icon: <HeartIcon className="size-6" />,
     iconClassName: "bg-blue-100 text-blue-500",
     badgeClassName: "bg-blue-50 text-blue-500 hover:bg-blue-50",

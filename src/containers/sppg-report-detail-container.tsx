@@ -37,7 +37,12 @@ export function SppgReportDetailContainer({
       nutrition={
         <SppgReportNutritionCard nutritionalFacts={report.nutritionalFacts} />
       }
-      budget={<SppgReportBudgetCard budget={report.budget} />}
+      budget={
+        <SppgReportBudgetCard
+          budget={report.budget}
+          totalPortion={report.totalPortion}
+        />
+      }
       attachments={
         report.budget?.attachments?.length > 0 ? (
           <SppgReportAttachmentsCard attachments={report.budget.attachments} />
